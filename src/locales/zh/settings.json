@@ -1,0 +1,40 @@
+{
+  "title": "设置",
+  "theme": {
+    "label": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统"
+  },
+  "language": {
+    "label": "语言",
+    "en": "English",
+    "zh": "中文"
+  },
+  "hotkey": {
+    "label": "召唤浮层快捷键"
+  },
+  "autofillAction": {
+    "label": "默认填充动作",
+    "username": "仅用户名",
+    "password": "仅密码",
+    "username_then_password": "用户名 + Tab + 密码"
+  },
+  "autoLock": {
+    "label": "自动锁定",
+    "on_app_exit": "退出应用时",
+    "on_idle": "空闲时",
+    "never": "从不"
+  },
+  "saved": "设置已保存。",
+  "saveFailed": "保存设置失败。",
+  "update": {
+    "available": "有可用更新",
+    "availableDescription": "Deskwarden {{version}} 可用。当前版本 {{current}}。",
+    "install": "下载并安装",
+    "installing": "安装中…",
+    "later": "稍后",
+    "uptodate": "Deskwarden 已是最新版本。",
+    "relaunching": "重启中…"
+  }
+}

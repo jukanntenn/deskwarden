@@ -1,0 +1,17 @@
+{
+  "app": {
+    "name": "Deskwarden"
+  },
+  "actions": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "retry": "Retry"
+  },
+  "status": {
+    "loading": "Loading…",
+    "ready": "Ready",
+    "error": "Error"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "title": "Deskwarden",
+  "notLoggedIn": "未登录",
+  "locked": "密码库已锁定",
+  "sessionInvalid": "会话已过期——请重新解锁",
+  "twoFactorRequired": "需要双因素认证",
+  "twoFactorInvalid": "双因素验证码无效",
+  "authFailed": "邮箱或密码错误",
+  "cliNotFound": "未找到 Bitwarden CLI (bw)。请安装后重试。",
+  "cliError": "Bitwarden CLI 出错。请检查 bw 状态。",
+  "syncFailed": "密码库同步失败，请稍后重试。",
+  "itemNotFound": "未找到该条目。",
+  "listFailed": "无法加载密码库条目。",
+  "login": {
+    "title": "登录 Bitwarden",
+    "email": "邮箱",
+    "password": "主密码",
+    "submit": "登录",
+    "twoFactor": "双因素验证码",
+    "sendCode": "发送验证码"
+  },
+  "unlock": {
+    "title": "解锁密码库",
+    "password": "主密码",
+    "submit": "解锁"
+  },
+  "search": {
+    "placeholder": "搜索密码库条目…"
+  },
+  "emptyState": {
+    "noResults": "没有匹配的条目",
+    "noItems": "密码库为空"
+  },
+  "filling": "填充中…",
+  "navigation": "↑↓ 选择 · Enter 密码 · Ctrl+Enter 账号+密码 · Esc 关闭",
+  "autofill": {
+    "noUsername": "该条目没有用户名。",
+    "noPassword": "该条目没有密码。",
+    "injectionBlocked": "注入被阻止。请尝试以管理员身份运行 Deskwarden。",
+    "targetFocusLost": "目标窗口失去焦点。请点击目标输入框后重试。"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "title": "Settings",
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "zh": "中文"
+  },
+  "hotkey": {
+    "label": "Overlay hotkey"
+  },
+  "autofillAction": {
+    "label": "Default autofill action",
+    "username": "Username only",
+    "password": "Password only",
+    "username_then_password": "Username + Tab + Password"
+  },
+  "autoLock": {
+    "label": "Auto-lock",
+    "on_app_exit": "When app exits",
+    "on_idle": "On idle",
+    "never": "Never"
+  },
+  "saved": "Settings saved.",
+  "saveFailed": "Failed to save settings.",
+  "update": {
+    "available": "Update available",
+    "availableDescription": "Deskwarden {{version}} is available. You are on {{current}}.",
+    "install": "Download and install",
+    "installing": "Installing…",
+    "later": "Later",
+    "uptodate": "Deskwarden is up to date.",
+    "relaunching": "Relaunching…"
+  }
+}

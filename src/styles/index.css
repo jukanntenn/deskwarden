@@ -1,0 +1,41 @@
+@import './theme.css';
+
+/*
+ * Global styles. The overlay window is `transparent: true` in
+ * tauri.conf.json, so its root MUST stay transparent (spec 05 §5.6 / 10
+ * deviation note). The main window gets the theme background.
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+}
+
+/* Main window: opaque themed background. */
+#root:not(.overlay-root) {
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Overlay window: transparent background so the rounded compact panel shows
+ * through to the desktop. */
+.overlay-root,
+.overlay-root body {
+  background: transparent;
+}
+
+/* Custom scrollbar. */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-muted-foreground);
+}

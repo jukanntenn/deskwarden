@@ -1,0 +1,17 @@
+{
+  "app": {
+    "name": "Deskwarden"
+  },
+  "actions": {
+    "confirm": "确认",
+    "cancel": "取消",
+    "save": "保存",
+    "close": "关闭",
+    "retry": "重试"
+  },
+  "status": {
+    "loading": "加载中…",
+    "ready": "就绪",
+    "error": "错误"
+  }
+}

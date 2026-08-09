@@ -1,0 +1,76 @@
+# prek pre-commit configuration.
+# Docs: https://prek.j178.dev/
+# Setup: run `prek install` once after cloning (installs pre-commit + commit-msg git hooks).
+
+minimum_prek_version = "0.2.0"
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+# --- Built-in fast hooks (Rust-native, no Python needed) ---
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "trailing-whitespace" },
+  { id = "end-of-file-fixer" },
+  { id = "check-yaml" },
+  { id = "check-json" },
+  { id = "check-toml" },
+  { id = "check-merge-conflict" },
+  { id = "check-added-large-files" },
+  { id = "detect-private-key" },
+]
+
+# --- Local hooks (project-specific tools) ---
+[[repos]]
+repo = "local"
+
+# Frontend lint
+[[repos.hooks]]
+id = "oxlint"
+name = "oxlint"
+entry = "pnpm oxlint"
+language = "system"
+types_or = ["javascript", "typescript"]
+pass_filenames = false
+
+# Frontend format
+[[repos.hooks]]
+id = "prettier"
+name = "Prettier"
+entry = "pnpm prettier --write"
+language = "system"
+types_or = ["javascript", "typescript", "json", "css"]
+
+# Rust format
+[[repos.hooks]]
+id = "cargo-fmt"
+name = "cargo fmt"
+entry = "cargo fmt --manifest-path src-tauri/Cargo.toml --"
+language = "system"
+types = ["rust"]
+pass_filenames = true
+
+# Rust lint
+[[repos.hooks]]
+id = "cargo-clippy"
+name = "cargo clippy"
+entry = "cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings"
+language = "system"
+types = ["rust"]
+pass_filenames = false
+
+# AGENTS.md / CLAUDE.md sync check
+[[repos.hooks]]
+id = "agents-claude-sync"
+name = "AGENTS.md/CLAUDE.md sync"
+entry = "python scripts/sync-agents.py"
+language = "system"
+files = "^(AGENTS|CLAUDE)\\.md$"
+pass_filenames = false
+
+# Commit message lint (commit-msg stage)
+[[repos.hooks]]
+id = "commitlint"
+name = "commitlint"
+entry = "pnpm commitlint --edit"
+language = "system"
+stages = ["commit-msg"]

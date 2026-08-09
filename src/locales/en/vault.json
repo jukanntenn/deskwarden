@@ -1,0 +1,42 @@
+{
+  "title": "Deskwarden",
+  "notLoggedIn": "Not logged in",
+  "locked": "Vault is locked",
+  "sessionInvalid": "Session expired — please unlock again",
+  "twoFactorRequired": "Two-factor authentication required",
+  "twoFactorInvalid": "Invalid two-factor code",
+  "authFailed": "Invalid email or password",
+  "cliNotFound": "Bitwarden CLI (bw) was not found. Install it and try again.",
+  "cliError": "Bitwarden CLI error. Check the bw status.",
+  "syncFailed": "Vault sync failed. Try again later.",
+  "itemNotFound": "Item not found.",
+  "listFailed": "Could not load vault items.",
+  "login": {
+    "title": "Log in to Bitwarden",
+    "email": "Email",
+    "password": "Master password",
+    "submit": "Log in",
+    "twoFactor": "Two-factor code",
+    "sendCode": "Send code"
+  },
+  "unlock": {
+    "title": "Unlock vault",
+    "password": "Master password",
+    "submit": "Unlock"
+  },
+  "search": {
+    "placeholder": "Search vault items…"
+  },
+  "emptyState": {
+    "noResults": "No matching items",
+    "noItems": "Your vault is empty"
+  },
+  "filling": "Filling…",
+  "navigation": "↑↓ select · Enter password · Ctrl+Enter user+pass · Esc close",
+  "autofill": {
+    "noUsername": "This item has no username.",
+    "noPassword": "This item has no password.",
+    "injectionBlocked": "Injection blocked. Try running Deskwarden as administrator.",
+    "targetFocusLost": "Target window lost focus. Click the target field and retry."
+  }
+}
