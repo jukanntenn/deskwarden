@@ -37,6 +37,25 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # Strict semver gate: tags are v-prefixed semver; a tag without a
+      # hyphenated prerelease suffix is a stable release candidate, anything
+      # else (v1.2.3-rc.1) is published as a prerelease. Malformed tags fail
+      # the workflow instead of shipping as "stable".
+      - name: Resolve release type
+        id: semver
+        shell: bash
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag $tag is not v-prefixed semver (expected vX.Y.Z with optional hyphenated prerelease)"
+            exit 1
+          fi
+          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Build the NSIS installer + updater signature + latest.json.
       # `TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
       # come from repo secrets (spec 12 §3.3). Windows code-signing secrets
@@ -51,6 +70,6 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Deskwarden ${{ github.ref_name }}'
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ steps.semver.outputs.prerelease }}
           generateReleaseNotes: true
           args: --bundles nsis

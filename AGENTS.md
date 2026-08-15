@@ -14,7 +14,7 @@ Deskwarden is a Bitwarden quick-fill menu that appears near the cursor on Window
 
 ## Commands
 
-All commands run from the repo root unless noted. The project uses **pnpm** (>=11) and **Cargo**.
+All commands run from the repo root unless noted. The project uses **pnpm** (>=11), **Cargo**, and **prek** (>=0.4; install with `pipx install prek`).
 
 ### Development
 
@@ -23,13 +23,28 @@ pnpm dev               # Vite dev server only (frontend, port 5173)
 pnpm tauri dev         # Full Tauri app (frontend + Rust backend)
 ```
 
-### Quality gate (run before every commit)
+### Quality gate — prek is the single source of truth
+
+Everything CI runs is declared in the prek workspace configs (`prek.toml` + `site/prek.toml` + `src-tauri/prek.toml`); CI and the git hooks just invoke prek, so local green means CI green. Hooks are split into three groups:
+
+- **fmt** — mutating fixers, auto-fix everything fixable: builtin whitespace/EOF/line-ending fixers, prettier, `oxlint --fix`, `cargo fmt`
+- **lint** — read-only fast gates: oxlint, `tsc --noEmit`, `cargo clippy -D warnings`, site typecheck
+- **check** — verification: read-only builtins, actionlint, lockfile freshness (`pnpm install --frozen-lockfile`, `cargo metadata --locked`), version three-way sync, AGENTS/CLAUDE sync. Slow checks (vitest, cargo test, site build) run on the **pre-push** stage.
 
 ```bash
-pnpm quality           # typecheck + lint + format:check + test
-pnpm test:rust         # cargo test (src-tauri crate)
-pnpm test:all          # pnpm test + pnpm test:rust
+prek install                            # once per clone (pre-commit + pre-push + commit-msg hooks)
+prek run --all-files                    # full gate, exactly what CI runs (fmt + lint + checks)
+prek run --all-files --stage pre-push   # tests & builds (also runs automatically on git push)
+prek run --group fmt --files <path>     # auto-fix a single file (what the AI hooks run)
+prek validate-config                    # validate all three prek configs
+pnpm quality                            # alias for `prek run --all-files`
 ```
+
+Generated files (`pnpm-lock.yaml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `src-tauri/gen/`) are exempt from the fmt fixers; their freshness is enforced by dedicated check hooks instead.
+
+### AI tool hooks
+
+`.claude/`, `.zcode/`, `.codex/`, `.opencode/` hold thin adapters with zero formatter/lint logic: PostToolUse runs `prek run --group fmt --files <edited>`, Stop runs `prek run --group lint --all-files`. (OpenCode has no Stop channel; it relies on the pre-commit gate and CI.)
 
 ### Build
 
@@ -37,31 +52,17 @@ pnpm test:all          # pnpm test + pnpm test:rust
 pnpm tauri build       # Production desktop installer (NSIS)
 ```
 
-### Lint / Format (individual)
+### Release
 
 ```bash
-pnpm lint              # oxlint (frontend)
-pnpm lint:fix          # oxlint --fix
-pnpm format            # prettier --write
-pnpm format:check      # prettier --check
-cargo fmt --manifest-path src-tauri/Cargo.toml   # Rust format
-cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings   # Rust lint
+python scripts/release.py patch         # or minor | major | --version 2.0.0-rc.1
 ```
 
-### Pre-commit hooks (setup once per clone)
+Runs the full prek gate, bumps `package.json`, syncs Cargo.toml + tauri.conf.json, commits `chore(release): vX.Y.Z`, and creates the annotated tag `vX.Y.Z` (v + strict semver; prereleases use a hyphenated suffix, e.g. `v1.2.3-rc.1`). Push with `git push origin main --follow-tags`; the Release workflow builds a **draft** GitHub Release for manual confirmation. Do NOT use `pnpm version` (its commit message fails commitlint) and never commit with `--no-verify`.
 
-```bash
-prek install            # Install git hooks (pre-commit + commit-msg)
-prek run --all-files    # Run all hooks manually
-```
+### Scripts
 
-### Versioning & release
-
-```bash
-pnpm version:patch      # Bump patch + sync version to Cargo.toml + tauri.conf.json
-pnpm version:minor
-pnpm version:major
-```
+`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `release.py` (the release flow above).
 
 ## Project Structure
 
@@ -113,6 +114,10 @@ src/
   styles/                 theme.css (Tailwind v4 @theme) + index.css
 specs/deskwarden/         Authoritative specifications (read first)
 docs/archive/             Archived DropVoice documentation (reference only)
+site/                     Marketing site (pnpm workspace member; own prek.toml)
+scripts/                  Python tooling (sync-agents / sync_version / release)
+prek.toml                 Quality-gate single source of truth (workspace root)
+.claude/ .zcode/ .codex/ .opencode/   AI tool hooks (thin prek adapters)
 ```
 
 ### Tech stack (exact versions — see specs/deskwarden/02-tech-stack.md)
@@ -124,7 +129,7 @@ docs/archive/             Archived DropVoice documentation (reference only)
 - **toml** 0.8, **dirs** 6, **keyring** 4 (Credential Manager via default `v1` feature), **zeroize** 1, **chrono** 0.4
 - **windows** 0.62 (DPAPI + SendInput + windowing), **secmem-proc** 0.3 (optional `hardening` feature), **mockall** 0.15
 - **jotai** 2, **@tanstack/react-query** 5, **react-hook-form** 7 + zod 4, **i18next** + react-i18next, **sonner**, **motion**, **lucide-react**
-- **oxlint** ^1.77, **prettier** 3.6, **vitest** 4, **prek**, **commitlint** 19
+- **oxlint** ^1.77, **prettier** 3.6, **vitest** 4, **prek** >=0.4, **commitlint** 19
 - **Node** >=22, **pnpm** >=11 (packageManager pnpm@11.0.0)
 
 > Note: `framer-motion ^13` in spec 02 does not exist on npm (only an alpha; the library was renamed to `motion`). Deskwarden uses the `motion` package instead. `keyring`'s `windows-native` feature flag named in spec 02 does not exist; the default `v1` feature already enables the Windows backend. See `docs/` deviation notes.
@@ -173,7 +178,7 @@ export function MyComponent({ onAction }: Props) {
 
 - **Conventional Commits** enforced by commitlint (types: feat, fix, docs, style, refactor, perf, test, chore, revert).
 - Example: `feat(overlay): add adaptive popup positioning`
-- Versioning: `pnpm version:patch|minor|major` bumps root + syncs to Cargo.toml + tauri.conf.json.
+- Versioning & release: `python scripts/release.py patch|minor|major` (see Commands → Release). Tags are `v` + strict semver.
 
 ## Boundaries (do NOT directly edit)
 

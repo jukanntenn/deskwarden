@@ -1,0 +1,5 @@
+# Normalize all text files to LF in the repo and in working copies.
+# The fmt hooks (mixed-line-ending --fix=lf, prettier endOfLine=lf) rewrite
+# files to LF; with core.autocrlf=true a CRLF checkout would fight them on
+# every fresh clone. Binary files are auto-detected and left untouched.
+* text=auto eol=lf

@@ -1,5 +1,12 @@
 name: Quality Checks
 
+# Single source of truth: every check CI runs is declared in prek
+# (prek.toml + site/prek.toml + src-tauri/prek.toml). CI just installs the
+# toolchains prek's hooks call (pnpm/node, Rust, prek — prek manages the
+# actionlint Go env itself) and runs `prek run --all-files`, exactly what
+# `pnpm quality` and the git hooks run locally. No parallel lint/format/test
+# definition exists in CI.
+
 on:
   pull_request:
     branches: [main]
@@ -21,36 +28,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    name: Detect Changes
-    runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      rust: ${{ steps.filter.outputs.rust }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            frontend:
-              - 'src/**'
-              - '*.json'
-              - '*.ts'
-              - '.oxlintrc.json'
-              - '.prettierrc'
-              - 'tailwind.config.ts'
-              - 'vite.config.ts'
-              - 'tsconfig.json'
-              - 'tsconfig.node.json'
-            rust:
-              - 'src-tauri/**'
-              - 'rustfmt.toml'
-
   frontend:
-    name: Frontend
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    name: Frontend + Site (prek)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,21 +40,22 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: TypeScript
-        run: pnpm typecheck
-      - name: Lint
-        run: pnpm lint
-      - name: Format
-        run: pnpm format:check
-      - name: Test
-        run: pnpm test:coverage
+      - name: Install prek
+        run: pipx install prek
+      - name: Validate prek config
+        run: prek validate-config prek.toml site/prek.toml src-tauri/prek.toml
+      - name: Install dependencies (prek hooks call pnpm/node tools)
+        run: pnpm install --frozen-lockfile
+      - name: prek run --all-files (skips the Rust project)
+        # Formatters mutate; prek exits non-zero if any file needed formatting
+        # or any lint/check failed — the comprehensive single-source gate.
+        run: prek run --all-files --skip src-tauri/
+      - name: prek pre-push stage (vitest + site build)
+        run: prek run --all-files --skip src-tauri/ --stage pre-push
 
   rust:
-    name: Rust
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    # Run on Windows because the backend uses #[cfg(target_os="windows")] for
+    name: Rust (prek)
+    # Windows because the backend uses #[cfg(target_os="windows")] for
     # DPAPI / SendInput / secmem-proc, which do not compile on ubuntu.
     runs-on: windows-latest
     steps:
@@ -86,10 +66,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - name: Format
-        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
-      - name: Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
-      - name: Test
-        run: cargo test --manifest-path src-tauri/Cargo.toml
-
+      - name: Install prek
+        run: pipx install prek
+      - name: Validate prek config
+        run: prek validate-config prek.toml site/prek.toml src-tauri/prek.toml
+      - name: prek run --all-files (Rust project only)
+        run: prek run --all-files src-tauri/
+      - name: prek pre-push stage (cargo test)
+        run: prek run --all-files src-tauri/ --stage pre-push

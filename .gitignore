@@ -44,6 +44,7 @@ src-tauri/gen/schemas/
 # Test / build artifacts
 coverage/
 *.tsbuildinfo
+__pycache__/
 
 # Windows
 Thumbs.db

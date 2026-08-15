@@ -1,0 +1,49 @@
+# site project — hooks that must run with cwd=site (where its package.json
+# and tsconfig live). Workspace mode strips the site/ prefix so prettier and
+# tsc receive project-relative paths.
+#
+# Not declared orphan: root builtins (check-yaml, trailing-whitespace, ...)
+# still cover site files; the root prettier/oxlint/tsc hooks exclude ^site/.
+
+[[repos]]
+repo = "local"
+
+# ---- fmt group: per-file formatter (AI post-edit + commit) ----
+# Plain `pnpm exec` (NOT `-w`, which would chdir to the workspace root and
+# misresolve project-relative paths); pnpm resolves the root workspace's
+# prettier binary from the site cwd already.
+[[repos.hooks]]
+id = "site-prettier"
+name = "prettier (site)"
+entry = "pnpm exec prettier --write"
+language = "system"
+files = "\\.(tsx?|jsx?|mts|cts|json|css|md|ya?ml|html)$"
+exclude = "^dist/"
+pass_filenames = true
+groups = ["fmt"]
+stages = ["pre-commit"]
+
+# ---- lint group: read-only gate (AI Stop + commit + CI) ----
+[[repos.hooks]]
+id = "site-typecheck"
+name = "tsc --noEmit (site)"
+entry = "pnpm exec tsc --noEmit"
+language = "system"
+files = "\\.(tsx?|mts|cts)$"
+pass_filenames = false
+groups = ["lint"]
+stages = ["pre-commit"]
+
+# ---- pre-push: build ----
+# Mirrors the site.yml deploy build: `tsc && vite build` fails on errors the
+# typecheck cannot see (asset resolution, import analysis), so without this
+# the push gate can stay green while the Pages deploy fails.
+[[repos.hooks]]
+id = "site-build"
+name = "site build (pre-push)"
+entry = "pnpm run build"
+language = "system"
+files = ""
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-push"]
