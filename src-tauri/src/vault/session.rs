@@ -90,7 +90,13 @@ pub fn inject_env(cmd: &mut Command) -> AppResult<bool> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+
+    /// Serializes tests touching the process-global SESSION store; cargo test
+    /// runs tests in parallel threads and would otherwise race set/expose.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn reset() {
         clear();
@@ -98,6 +104,7 @@ mod tests {
 
     #[test]
     fn set_expose_clear_lifecycle() {
+        let _guard = TEST_LOCK.lock().expect("test lock poisoned");
         reset();
         assert!(!is_set());
         set(b"Zm9vYmFy".to_vec()).unwrap(); // "foobar" base64
@@ -111,6 +118,7 @@ mod tests {
 
     #[test]
     fn inject_env_sets_bw_session_when_set() {
+        let _guard = TEST_LOCK.lock().expect("test lock poisoned");
         reset();
         let mut cmd = Command::new("bw");
         // Without a session, inject_env is a no-op.
