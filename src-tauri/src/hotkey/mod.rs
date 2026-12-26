@@ -12,6 +12,16 @@ use crate::overlay;
 /// Default hotkey, kept for backward compatibility with the DropVoice build.
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+\\";
 
+/// The hotkey that is actually in force: the stored value, or the default
+/// when nothing was persisted yet. Both the registration path and the
+/// settings read-back use it, so the UI always shows the combo that is
+/// really active (spec 09 §5.2).
+pub fn effective_hotkey(stored: Option<&str>) -> String {
+    stored
+        .map(String::from)
+        .unwrap_or_else(|| DEFAULT_HOTKEY.to_string())
+}
+
 /// Read the configured hotkey from the store, falling back to the default.
 pub fn read_hotkey(app: &AppHandle) -> String {
     use tauri_plugin_store::StoreExt;
@@ -19,10 +29,10 @@ pub fn read_hotkey(app: &AppHandle) -> String {
         Ok(s) => s,
         Err(_) => return DEFAULT_HOTKEY.to_string(),
     };
-    store
+    let stored = store
         .get("hotkey")
-        .and_then(|v| v.as_str().map(String::from))
-        .unwrap_or_else(|| DEFAULT_HOTKEY.to_string())
+        .and_then(|v| v.as_str().map(String::from));
+    effective_hotkey(stored.as_deref())
 }
 
 /// Register `hotkey` (unregistering any previously-registered combo first).
@@ -56,5 +66,20 @@ pub fn handle_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEve
         if let Err(e) = overlay::toggle(app) {
             tracing::warn!(error = %e.error_code(), "overlay toggle failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn effective_hotkey_falls_back_to_the_default() {
+        assert_eq!(effective_hotkey(None), DEFAULT_HOTKEY);
+    }
+
+    #[test]
+    fn effective_hotkey_prefers_the_stored_value() {
+        assert_eq!(effective_hotkey(Some("Ctrl+Shift+K")), "Ctrl+Shift+K");
     }
 }

@@ -6,10 +6,16 @@ interface SearchBoxProps {
   value: string;
   onChange: (value: string) => void;
   onEscape: () => void;
+  /**
+   * Bumped by the parent whenever the overlay is (re)opened. The overlay
+   * window is reused across summons, so the input has to be re-focused to
+   * keep the auto-focus contract (spec 10 §3.4).
+   */
+  focusSignal?: number;
 }
 
 /** Auto-focused search input (spec 10 §3.4). */
-export function SearchBox({ value, onChange, onEscape }: SearchBoxProps) {
+export function SearchBox({ value, onChange, onEscape, focusSignal }: SearchBoxProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
 
@@ -17,6 +23,13 @@ export function SearchBox({ value, onChange, onEscape }: SearchBoxProps) {
   useEffect(() => {
     ref.current?.focus();
   }, []);
+
+  // Re-focus when the overlay is re-opened: the window is reused, so the
+  // input loses focus while the overlay is hidden.
+  useEffect(() => {
+    if (focusSignal === undefined) return;
+    ref.current?.focus();
+  }, [focusSignal]);
 
   return (
     <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">

@@ -24,6 +24,24 @@ pass_filenames = true
 groups = ["fmt"]
 stages = ["pre-commit"]
 
+# ---- environment preparation (must run before the crate is compiled) ----
+# `tauri::generate_context!()` panics at compile time when the configured
+# `frontendDist` directory (`../dist`) does not exist:
+#   help: message: The `frontendDist` configuration is set to `"../dist"`
+#   but this path doesn't exist
+# The Rust CI job never builds the frontend, so a fresh checkout could not
+# even be compiled by `cargo clippy` / `cargo test`. The placeholder is
+# git-ignored and never overwrites a real frontend build.
+[[repos.hooks]]
+id = "frontend-dist-placeholder"
+name = "frontendDist placeholder"
+entry = "python ../scripts/ensure_frontend_dist.py"
+language = "system"
+pass_filenames = false
+always_run = true
+groups = ["check"]
+stages = ["pre-commit", "pre-push"]
+
 # ---- lint group: read-only gate (AI Stop + commit + CI) ----
 [[repos.hooks]]
 id = "cargo-clippy"

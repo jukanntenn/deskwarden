@@ -5,6 +5,7 @@
   "sessionInvalid": "Session expired — please unlock again",
   "twoFactorRequired": "Two-factor authentication required",
   "twoFactorInvalid": "Invalid two-factor code",
+  "twoFactorMethodUnavailable": "That verification method is not enabled for this account. Choose another one.",
   "authFailed": "Invalid email or password",
   "cliNotFound": "Bitwarden CLI (bw) was not found. Install it, restart Deskwarden, and try again.",
   "cliNotFoundPaths": "Deskwarden looked in: {paths}",
@@ -12,18 +13,28 @@
   "syncFailed": "Vault sync failed. Try again later.",
   "itemNotFound": "Item not found.",
   "listFailed": "Could not load vault items.",
+  "loading": "Loading vault items…",
   "login": {
     "title": "Log in to Bitwarden",
     "email": "Email",
     "password": "Master password",
     "submit": "Log in",
     "twoFactor": "Two-factor code",
-    "sendCode": "Send code"
+    "twoFactorMethod": "Verification method",
+    "twoFactorCodeSent": "A verification code has been requested. Check your email for it.",
+    "sendCode": "Send code",
+    "submitWithCode": "Verify and log in",
+    "providerAuthenticator": "Authenticator app",
+    "providerEmail": "Email",
+    "providerDuo": "Duo",
+    "providerYubiKey": "YubiKey",
+    "providerUnknown": "Other"
   },
   "unlock": {
     "title": "Unlock vault",
     "password": "Master password",
-    "submit": "Unlock"
+    "submit": "Unlock",
+    "preparing": "Unlocking and syncing the vault…"
   },
   "search": {
     "placeholder": "Search vault items…"
