@@ -53,6 +53,10 @@ export function formatError(
     const names = (e.context!.providers as Array<{ name: string }>).map((p) => p.name).join(', ');
     description = names || description;
   }
+  if (e.code === 'VAULT_CLI_NOT_FOUND' && Array.isArray(e.context?.searchedPaths)) {
+    const paths = (e.context!.searchedPaths as string[]).join(', ');
+    description = `${description}\n${t('vault:cliNotFoundPaths', { paths })}`;
+  }
   const suggestionKey = e.suggestion ? SUGGESTION_I18N_MAP[e.suggestion] : undefined;
   const suggestion = suggestionKey ? t(suggestionKey) : undefined;
   return { title, description, suggestion };

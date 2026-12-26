@@ -6,7 +6,7 @@
     "goUnlock": "Open the unlock screen.",
     "retryTotp": "Check your authenticator and retry.",
     "checkCredentials": "Check your credentials and retry.",
-    "installCli": "Install the Bitwarden CLI: `winget install Bitwarden.CLI`.",
+    "installCli": "Install the Bitwarden CLI: `winget install Bitwarden.CLI` or `npm install -g @bitwarden/cli`, then restart Deskwarden.",
     "checkBwStatus": "Run `bw status` in a terminal for details.",
     "retryLater": "Please retry in a moment.",
     "runAsAdmin": "Restart Deskwarden as administrator.",

@@ -110,6 +110,15 @@ pub fn find_bw_program() -> AppResult<PathBuf> {
         searched.push(c.display().to_string());
     }
 
+    // 2b. npm global bin
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        if let Some(p) = find_in_npm_bin(&appdata) {
+            return Ok(p);
+        }
+        searched.push(format!("{}\\npm\\bw.cmd", appdata));
+        searched.push(format!("{}\\npm\\bw.exe", appdata));
+    }
+
     // 5. PATH lookup.
     if let Some(p) = which_bw() {
         return Ok(p);
@@ -140,6 +149,21 @@ fn which_bw() -> Option<PathBuf> {
     {
         None
     }
+}
+
+/// Check the npm global bin dir (`%APPDATA%\npm`) for bw shims. Returns the
+/// first existing `bw.cmd` then `bw.exe`. Independent of PATH so a
+/// GUI-launched Deskwarden with a stale PATH still locates a freshly
+/// `npm i -g @bitwarden/cli`-installed CLI.
+fn find_in_npm_bin(appdata: &str) -> Option<PathBuf> {
+    let npm_dir = PathBuf::from(appdata).join("npm");
+    for name in ["bw.cmd", "bw.exe"] {
+        let p = npm_dir.join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
 }
 
 /// Build a `bw.exe` Command with the session env (if any) and
@@ -697,5 +721,20 @@ mod tests {
     fn ignored_status_spawn() {
         // Placeholder; real integration tests live in tests/ and are tagged
         // #[ignore] so CI (no bw login) skips them.
+    }
+
+    #[test]
+    fn find_in_npm_bin_prefers_cmd_shim() {
+        let tmp = std::env::temp_dir().join("deskwarden-npm-test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("npm")).unwrap();
+        let appdata = tmp.to_str().unwrap();
+        assert!(super::find_in_npm_bin(appdata).is_none());
+        std::fs::write(tmp.join("npm").join("bw"), b"#!/bin/sh").unwrap();
+        assert!(super::find_in_npm_bin(appdata).is_none());
+        std::fs::write(tmp.join("npm").join("bw.cmd"), b"@echo off").unwrap();
+        let found = super::find_in_npm_bin(appdata).unwrap();
+        assert!(found.ends_with("bw.cmd"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
