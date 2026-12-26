@@ -1,0 +1,77 @@
+# src-tauri project — Rust hooks that must run with cwd=src-tauri (where
+# Cargo.toml lives). Workspace mode strips the src-tauri/ prefix so cargo
+# receives project-relative paths and needs no --manifest-path.
+#
+# Not declared orphan: root builtins (check-toml, trailing-whitespace, ...)
+# still cover these files. Generated files (Cargo.lock, tauri.conf.json's
+# version field, gen/schemas) are owned by their generators and exempt from
+# the root fmt fixers.
+
+[[repos]]
+repo = "local"
+
+# ---- fmt group: mutating formatter (AI post-edit + commit) ----
+# rustfmt per file (not `cargo fmt -- <files>`): modern cargo-fmt rejects
+# positional file arguments. Edition must match Cargo.toml (rustfmt would
+# otherwise default to 2015); rustfmt.toml is found via ancestor search.
+[[repos.hooks]]
+id = "cargo-fmt"
+name = "rustfmt"
+entry = "rustfmt --edition 2021"
+language = "system"
+files = "\\.rs$"
+pass_filenames = true
+groups = ["fmt"]
+stages = ["pre-commit"]
+
+# ---- environment preparation (must run before the crate is compiled) ----
+# `tauri::generate_context!()` panics at compile time when the configured
+# `frontendDist` directory (`../dist`) does not exist:
+#   help: message: The `frontendDist` configuration is set to `"../dist"`
+#   but this path doesn't exist
+# The Rust CI job never builds the frontend, so a fresh checkout could not
+# even be compiled by `cargo clippy` / `cargo test`. The placeholder is
+# git-ignored and never overwrites a real frontend build.
+[[repos.hooks]]
+id = "frontend-dist-placeholder"
+name = "frontendDist placeholder"
+entry = "python ../scripts/ensure_frontend_dist.py"
+language = "system"
+pass_filenames = false
+always_run = true
+groups = ["check"]
+stages = ["pre-commit", "pre-push"]
+
+# ---- lint group: read-only gate (AI Stop + commit + CI) ----
+[[repos.hooks]]
+id = "cargo-clippy"
+name = "cargo clippy"
+entry = "cargo clippy --all-targets -- -D warnings"
+language = "system"
+files = "\\.rs$|^Cargo\\.toml$"
+pass_filenames = false
+groups = ["lint"]
+stages = ["pre-commit"]
+
+# Cargo.lock freshness: --locked fails resolution if the lockfile is stale
+# w.r.t. Cargo.toml. --no-deps keeps the output small (exit code is the gate).
+[[repos.hooks]]
+id = "cargo-lock-fresh"
+name = "cargo metadata --locked"
+entry = "cargo metadata --locked --no-deps"
+language = "system"
+files = "^(Cargo\\.toml|Cargo\\.lock)$"
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-commit"]
+
+# ---- pre-push: tests (mirrors CI exactly) ----
+[[repos.hooks]]
+id = "cargo-test"
+name = "cargo test (pre-push)"
+entry = "cargo test"
+language = "system"
+files = "\\.rs$|^Cargo\\.toml$"
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-push"]

@@ -3,10 +3,5 @@
   "identifier": "overlay",
   "description": "Capabilities for the overlay (cursor-anchored quick-fill menu).",
   "windows": ["overlay"],
-  "permissions": [
-    "core:default",
-    "core:window:allow-hide",
-    "core:event:default",
-    "store:default"
-  ]
+  "permissions": ["core:default", "core:window:allow-hide", "core:event:default", "store:default"]
 }

@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/*
+ * Deskwarden site tokens — mirrored from src/styles/theme.css (.dark block).
+ * The site is dark-only by design decision (DESIGN.md §Polarity); every value
+ * below must exist in the app's dark theme. Keep the two files in sync.
+ *
+ *   canvas    ← --color-background      surface  ← --color-card
+ *   elevated  ← --color-muted           selected ← --color-secondary
+ *   hairline  ← --color-border          ink      ← --color-foreground
+ *   body      ← --color-muted-foreground
+ *   teal      ← --color-primary         teal-ink ← --color-primary-foreground
+ */
+@theme {
+  --color-canvas: hsl(172 45% 9%);
+  --color-surface: hsl(172 40% 12%);
+  --color-elevated: hsl(172 30% 16%);
+  --color-selected: hsl(172 30% 18%);
+  --color-hairline: hsl(172 30% 22%);
+  --color-ink: hsl(170 30% 95%);
+  --color-body: hsl(170 15% 65%);
+  --color-teal: hsl(172 75% 45%);
+  --color-teal-ink: hsl(172 45% 9%);
+  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: hsl(172 75% 45% / 0.3);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* Raycast-style keycap: the one place a faint "physical key" gradient is allowed. */
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--color-hairline);
+  border-radius: 0.25rem;
+  background: linear-gradient(180deg, hsl(172 40% 12%), hsl(172 45% 9%));
+  box-shadow: inset 0 -1px 0 hsl(172 45% 6%);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--color-body);
+}
+
+/* Scroll-reveal — the only page-level motion besides the overlay pop. */
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.4s ease-out,
+    transform 0.4s ease-out;
+}
+.reveal-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.pop-in {
+  animation: pop-in 0.15s ease-out both;
+}
+
+@keyframes fillbar {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.fillbar {
+  animation: fillbar 0.55s linear forwards;
+}
+
+/* Hairline-ruled grids (features, steps) — vertical rules per breakpoint. */
+.feature-grid > *,
+.steps-grid > * {
+  border-top: 1px solid var(--color-hairline);
+  padding-top: 2rem;
+  margin-top: 2rem;
+}
+@media (min-width: 640px) {
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .feature-grid > *:nth-child(2n) {
+    border-left: 1px solid var(--color-hairline);
+    padding-left: 2.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .feature-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .feature-grid > * {
+    border-left: 1px solid var(--color-hairline);
+    padding-left: 2.5rem;
+  }
+  .feature-grid > *:nth-child(3n + 1) {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+@media (min-width: 768px) {
+  .steps-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .steps-grid > *:not(:first-child) {
+    border-left: 1px solid var(--color-hairline);
+    padding-left: 2.5rem;
+  }
+}
+
+/* Thin scrollbar for the overlay sim list. */
+.oscroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline) transparent;
+}
+.oscroll::-webkit-scrollbar {
+  width: 8px;
+}
+.oscroll::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .pop-in,
+  .fillbar {
+    animation: none;
+  }
+}

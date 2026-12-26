@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listen } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { useErrorHandler } from '../lib/errors/useErrorHandler';
 import type { AutofillAction, CipherSummary } from '../lib/types';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FillingProgress } from './FillingProgress';
-import { ItemList } from './ItemList';
+import { ItemList, clampSelection, filterItems, itemAtSelection } from './ItemList';
 import { OverlayStatus } from './OverlayStatus';
 import { SearchBox } from './SearchBox';
 import { useOverlayMachine } from './useOverlayMachine';
@@ -21,12 +21,24 @@ export function OverlayApp() {
   const [machineState, dispatch] = useOverlayMachine();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
+  // Bumped on every summon so the search input can re-take focus (the
+  // overlay window is reused, so the input loses focus while hidden).
+  const [focusSignal, setFocusSignal] = useState(0);
 
   // Vault items: cached on the Rust side, served instantly on cache hit.
-  const { data: items = [], error } = useQuery<CipherSummary[]>({
+  const {
+    data: items = [],
+    error,
+    isLoading,
+    isFetching,
+  } = useQuery<CipherSummary[]>({
     queryKey: ['vault-items'],
     queryFn: vaultListItems,
   });
+
+  // The list the user actually sees: the raw cache filtered by the query.
+  // Keyboard navigation and Enter operate on this order (spec 07 §3.4).
+  const filtered = useMemo(() => filterItems(items, query), [items, query]);
 
   useEffect(() => {
     if (error) handleError(error);
@@ -39,6 +51,9 @@ export function OverlayApp() {
     const unlistenP = listen<{ direction: 'up' | 'down' }>('overlay:opened', () => {
       setQuery('');
       setSelected(0);
+      // Re-focus the search box: the window is reused across summons and the
+      // input does not keep focus while the overlay is hidden (spec 10 §3.4).
+      setFocusSignal((n) => n + 1);
       // Always refresh on summon: the hidden webview may have been mounted
       // before unlock (when the list is served empty), so an event-driven
       // refetch beats relying on window-focus heuristics.
@@ -57,6 +72,12 @@ export function OverlayApp() {
       dispatch({ type: 'SEARCH' });
     }
   }, [query, machineState, dispatch]);
+
+  // Keep the keyboard selection inside the filtered list when the query
+  // narrows it, so Enter can never target a cipher that is not on screen.
+  useEffect(() => {
+    setSelected((i) => clampSelection(i, filtered.length));
+  }, [filtered.length]);
 
   // Resolve the action for a given keystroke. Modifier keys select less
   // common actions; bare Enter/click defaults to password — the single-field
@@ -104,22 +125,25 @@ export function OverlayApp() {
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      // Guard against an empty list (vault still loading or genuinely empty):
-      // `items[selected]` would be `undefined` and crash `handleSelect`.
-      if (items.length === 0) return;
+      // Guard against an empty list (vault still loading, nothing matches the
+      // query, or genuinely empty): the selection would point at a cipher
+      // that is not on screen.
+      if (filtered.length === 0) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setSelected((i) => Math.min(i + 1, items.length - 1));
+        setSelected((i) => clampSelection(i + 1, filtered.length));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setSelected((i) => Math.max(i - 1, 0));
+        setSelected((i) => clampSelection(i - 1, filtered.length));
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        const item = items[selected];
+        // Resolve against the *filtered* order — the same list the user sees
+        // and navigates with ↑↓.
+        const item = itemAtSelection(items, query, selected);
         if (item) handleSelect(item, actionFor(item, e));
       }
     },
-    [items, selected, handleSelect, actionFor]
+    [filtered.length, items, query, selected, handleSelect, actionFor]
   );
 
   useEffect(() => {
@@ -136,8 +160,19 @@ export function OverlayApp() {
     <ErrorBoundary>
       <Toaster position="top-center" />
       <div className="flex h-screen flex-col bg-[var(--color-card)] text-[var(--color-card-foreground)]">
-        <SearchBox value={query} onChange={setQuery} onEscape={overlayHide} />
-        <ItemList items={items} query={query} selectedIndex={selected} onSelect={handleSelect} />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          onEscape={overlayHide}
+          focusSignal={focusSignal}
+        />
+        <ItemList
+          items={items}
+          query={query}
+          selectedIndex={selected}
+          onSelect={handleSelect}
+          loading={isLoading || (isFetching && items.length === 0)}
+        />
         <OverlayStatus state="unlocked" hotkeyHint={t('vault:navigation')} />
         {machineState === 'injecting' && <FillingProgress done={false} />}
         <span className="sr-only">{String(t('common:app.name'))}</span>

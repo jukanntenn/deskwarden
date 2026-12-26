@@ -1,64 +1,131 @@
-# prek pre-commit configuration.
-# Docs: https://prek.j178.dev/
-# Setup: run `prek install` once after cloning (installs pre-commit + commit-msg git hooks).
+# prek pre-commit configuration — workspace root. See:
+#   - site/prek.toml      (site hooks, cwd=site)
+#   - src-tauri/prek.toml (Rust hooks, cwd=src-tauri)
+#
+# Single source of truth for the whole quality pipeline: AI post-edit hooks run
+# `prek run --group fmt --files <edited>`, AI Stop runs `prek run --group lint
+# --all-files`, local gates are `prek run --all-files` (+ `--stage pre-push`
+# for tests), CI runs the same commands. No formatter/lint definition exists
+# outside prek.
+#
+# Hook groups:
+#   fmt    mutating fixers (auto-fix everything fixable)
+#   lint   read-only fast gates (no file mutation, ever)
+#   check  verification (read-only builtins, lock freshness, drift checks);
+#          slow checks (tests/builds) live here on the pre-push stage
+#
+# Setup: run `prek install` once after cloning (installs pre-commit +
+# pre-push + commit-msg git hooks).
 
-minimum_prek_version = "0.2.0"
-default_install_hook_types = ["pre-commit", "commit-msg"]
+minimum_prek_version = "0.4.0"
+default_install_hook_types = ["pre-commit", "pre-push", "commit-msg"]
 
-# --- Built-in fast hooks (Rust-native, no Python needed) ---
+# --- Read-only builtin checks (whole tree, including sub-projects) ---
 [[repos]]
 repo = "builtin"
 hooks = [
-  { id = "trailing-whitespace" },
-  { id = "end-of-file-fixer" },
-  { id = "check-yaml" },
-  { id = "check-json" },
-  { id = "check-toml" },
-  { id = "check-merge-conflict" },
-  { id = "check-added-large-files" },
-  { id = "detect-private-key" },
+  { id = "check-yaml", groups = ["check"], stages = ["pre-commit"] },
+  { id = "check-json", groups = ["check"], stages = ["pre-commit"] },
+  { id = "check-toml", groups = ["check"], stages = ["pre-commit"] },
+  { id = "check-merge-conflict", groups = ["check"], stages = ["pre-commit"] },
+  { id = "check-added-large-files", groups = ["check"], stages = ["pre-commit"] },
+  { id = "detect-private-key", groups = ["check"], stages = ["pre-commit"] },
 ]
 
-# --- Local hooks (project-specific tools) ---
+# --- fmt group: builtin fixers (AI post-edit + commit) ---
+# Generated files are exempt: the generator owns those bytes, and a fixer
+# diverging from raw generator output would trip the version-sync /
+# frozen-lockfile checks below.
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "trailing-whitespace", groups = ["fmt"], exclude = "^(pnpm-lock\\.yaml|src-tauri/(Cargo\\.lock|tauri\\.conf\\.json))$" },
+  { id = "mixed-line-ending", args = ["--fix=lf"], groups = ["fmt"], exclude = "^(pnpm-lock\\.yaml|src-tauri/(Cargo\\.lock|tauri\\.conf\\.json))$" },
+  { id = "end-of-file-fixer", groups = ["fmt"], exclude = "^(pnpm-lock\\.yaml|src-tauri/(Cargo\\.lock|tauri\\.conf\\.json))$" },
+]
+
+# --- GitHub Actions: actionlint (prek manages the Go env for this hook) ---
+[[repos]]
+repo = "https://github.com/rhysd/actionlint"
+rev = "v1.7.12"
+hooks = [{ id = "actionlint", groups = ["check"], stages = ["pre-commit"], files = "^\\.github/workflows/" }]
+
+# --- fmt group: frontend formatters (root project; site owns its own) ---
+# NOTE: prek's type-tag vocabulary does not recognize "javascript"/"typescript",
+# so we scope by file extension via `files` instead (same effect, portable).
 [[repos]]
 repo = "local"
 
-# Frontend lint
+[[repos.hooks]]
+id = "prettier"
+name = "prettier (root, non-site)"
+entry = "pnpm exec prettier --write"
+language = "system"
+files = "\\.(tsx?|jsx?|mts|cts|json|css|md|ya?ml|html)$"
+exclude = "^(site|src-tauri)/|^pnpm-lock\\.yaml$|^src-tauri/tauri\\.conf\\.json$"
+pass_filenames = true
+groups = ["fmt"]
+stages = ["pre-commit"]
+
+# Frontend lint with auto-fix (the read-only gate is the `oxlint` hook below).
+[[repos.hooks]]
+id = "oxlint-fix"
+name = "oxlint --fix"
+entry = "pnpm exec oxlint --fix"
+language = "system"
+files = "\\.(tsx?|jsx?|mts|cts)$"
+exclude = "^(site|src-tauri)/"
+pass_filenames = true
+groups = ["fmt"]
+stages = ["pre-commit"]
+
+# --- lint group: read-only gates (AI Stop + commit + CI) ---
 [[repos.hooks]]
 id = "oxlint"
 name = "oxlint"
-entry = "pnpm oxlint"
+entry = "pnpm exec oxlint"
 language = "system"
-types_or = ["javascript", "typescript"]
-pass_filenames = false
-
-# Frontend format
-[[repos.hooks]]
-id = "prettier"
-name = "Prettier"
-entry = "pnpm prettier --write"
-language = "system"
-types_or = ["javascript", "typescript", "json", "css"]
-
-# Rust format
-[[repos.hooks]]
-id = "cargo-fmt"
-name = "cargo fmt"
-entry = "cargo fmt --manifest-path src-tauri/Cargo.toml --"
-language = "system"
-types = ["rust"]
+files = "\\.(tsx?|jsx?|mts|cts)$"
+exclude = "^(site|src-tauri)/"
 pass_filenames = true
+groups = ["lint"]
+stages = ["pre-commit"]
 
-# Rust lint
 [[repos.hooks]]
-id = "cargo-clippy"
-name = "cargo clippy"
-entry = "cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings"
+id = "tsc"
+name = "tsc --noEmit"
+entry = "pnpm typecheck"
 language = "system"
-types = ["rust"]
+files = "\\.(tsx?|mts|cts)$"
+exclude = "^site/"
 pass_filenames = false
+groups = ["lint"]
+stages = ["pre-commit"]
 
-# AGENTS.md / CLAUDE.md sync check
+# --- check group: lock freshness + sync/drift checks ---
+# Fails if pnpm-lock.yaml is out of date with package.json / workspace config.
+[[repos.hooks]]
+id = "pnpm-lock-fresh"
+name = "pnpm install --frozen-lockfile"
+entry = "pnpm install --frozen-lockfile"
+language = "system"
+files = "^(package\\.json|pnpm-workspace\\.yaml|pnpm-lock\\.yaml)$"
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-commit"]
+
+# Fails if package.json / Cargo.toml / tauri.conf.json versions diverge.
+[[repos.hooks]]
+id = "version-sync"
+name = "version three-way sync"
+entry = "python scripts/sync_version.py --check"
+language = "system"
+files = "^(package\\.json|src-tauri/(Cargo\\.toml|tauri\\.conf\\.json))$"
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-commit"]
+
+# AGENTS.md / CLAUDE.md byte-for-byte sync (AGENTS.md is the source).
 [[repos.hooks]]
 id = "agents-claude-sync"
 name = "AGENTS.md/CLAUDE.md sync"
@@ -66,8 +133,22 @@ entry = "python scripts/sync-agents.py"
 language = "system"
 files = "^(AGENTS|CLAUDE)\\.md$"
 pass_filenames = false
+groups = ["check"]
+stages = ["pre-commit"]
 
-# Commit message lint (commit-msg stage)
+# --- pre-push: tests (mirrors CI exactly) ---
+[[repos.hooks]]
+id = "vitest"
+name = "vitest run --coverage"
+entry = "pnpm test:coverage"
+language = "system"
+files = "\\.(tsx?|mts|cts)$"
+exclude = "^site/"
+pass_filenames = false
+groups = ["check"]
+stages = ["pre-push"]
+
+# --- commit-msg: Conventional Commits ---
 [[repos.hooks]]
 id = "commitlint"
 name = "commitlint"

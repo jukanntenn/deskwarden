@@ -54,6 +54,11 @@ export function UnlockForm({ onSuccess }: UnlockFormProps) {
       <Button type="submit" disabled={submitting}>
         {t('vault:unlock.submit')}
       </Button>
+      {submitting && (
+        <span className="text-xs text-[var(--color-muted-foreground)]">
+          {t('vault:unlock.preparing')}
+        </span>
+      )}
     </form>
   );
 }

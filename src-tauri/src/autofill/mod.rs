@@ -144,9 +144,21 @@ pub async fn inject_action(
     let start = std::time::Instant::now();
     crate::telemetry::metrics::incr_autofill_total();
     let outcome = inject_action_inner(app, bw, item_id, action).await;
-    crate::telemetry::metrics::record_autofill_duration(start.elapsed().as_millis() as u64);
-    if outcome.is_err() {
-        crate::telemetry::metrics::incr_autofill_failed();
+    let duration_ms = start.elapsed().as_millis() as u64;
+    crate::telemetry::metrics::record_autofill_duration(duration_ms);
+    // Log the outcome (never the secret itself): without this the success
+    // path was silent, which made "did the fill land?" undiagnosable.
+    match &outcome {
+        Ok(()) => tracing::info!(action = ?action, duration_ms, "autofill injected"),
+        Err(e) => {
+            tracing::warn!(
+                error = %e.error_code(),
+                action = ?action,
+                duration_ms,
+                "autofill failed"
+            );
+            crate::telemetry::metrics::incr_autofill_failed();
+        }
     }
     outcome
 }
@@ -160,6 +172,12 @@ async fn inject_action_inner(
     action: AutofillAction,
 ) -> AppResult<()> {
     let (want_user, want_pass) = action.includes();
+
+    // Two very different costs hide behind one end-to-end number: resolving
+    // the secret (spawning `bw get ...`, dominated by the CLI's own cold
+    // start) and typing it (Win32 SendInput). Measuring them separately
+    // keeps a CLI startup cost from being misread as a product regression.
+    let fetch_started = std::time::Instant::now();
 
     let username: Option<String> = if want_user {
         match cli::get_username(bw, item_id).await {
@@ -186,6 +204,9 @@ async fn inject_action_inner(
     } else {
         None
     };
+
+    let fetch_ms = fetch_started.elapsed().as_millis() as u64;
+    tracing::info!(duration_ms = fetch_ms, action = ?action, "bw secret resolved");
 
     // Build the keystroke string. The `\t` between username and password is
     // handled by the injector as a real Tab.
@@ -229,7 +250,10 @@ async fn inject_action_inner(
     sleep(Duration::from_millis(50)).await;
     restore_focus().await?;
 
+    let inject_started = std::time::Instant::now();
     let result = injector::type_text(&sequence);
+    let inject_ms = inject_started.elapsed().as_millis() as u64;
+    tracing::info!(duration_ms = inject_ms, action = ?action, "secret typed");
     if let Err(ref e) = result {
         tracing::warn!(error = %e.error_code(), "SendInput injection failed");
     }
