@@ -54,11 +54,20 @@ pnpm tauri build       # Production desktop installer (NSIS)
 
 ### Release
 
+Full procedure: `RELEASE.md` (spec) and `skills/releasing/SKILL.md` (agent runbook).
+
 ```bash
+# 0. Local validation BEFORE any push (actionlint + act; RELEASE.md §8)
+./scripts/local-ci.ps1
+# 1. Full quality gate (identical to CI)
+prek run --all-files && prek run --all-files --stage pre-push
+# 2. Bump + sync + commit + tag
 python scripts/release.py patch         # or minor | major | --version 2.0.0-rc.1
+# 3. Push (triggers the Release workflow)
+git push origin main --follow-tags
 ```
 
-Runs the full prek gate, bumps `package.json`, syncs Cargo.toml + tauri.conf.json, commits `chore(release): vX.Y.Z`, and creates the annotated tag `vX.Y.Z` (v + strict semver; prereleases use a hyphenated suffix, e.g. `v1.2.3-rc.1`). Push with `git push origin main --follow-tags`; the Release workflow builds a **draft** GitHub Release for manual confirmation. Do NOT use `pnpm version` (its commit message fails commitlint) and never commit with `--no-verify`.
+`release.py` runs the full prek gate itself, bumps `package.json`, syncs Cargo.toml + tauri.conf.json, commits `chore(release): vX.Y.Z`, and creates the annotated tag `vX.Y.Z` (v + strict semver; prereleases use a hyphenated suffix, e.g. `v1.2.3-rc.1`). The Release workflow gates the tag against the three-way version sync (metadata job) and builds a **draft** GitHub Release for manual confirmation. Do NOT use `pnpm version` (its commit message fails commitlint) and never commit with `--no-verify`.
 
 ### Scripts
 
@@ -115,7 +124,8 @@ src/
 specs/deskwarden/         Authoritative specifications (read first)
 docs/archive/             Archived DropVoice documentation (reference only)
 site/                     Marketing site (pnpm workspace member; own prek.toml)
-scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / release)
+scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / release) + local-ci.ps1 (local Actions validation)
+skills/releasing/          Release runbook for AI agents (SKILL.md)
 prek.toml                 Quality-gate single source of truth (workspace root)
 .claude/ .zcode/ .codex/ .opencode/   AI tool hooks (thin prek adapters)
 ```

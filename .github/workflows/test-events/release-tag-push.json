@@ -1,0 +1,11 @@
+{
+  "ref": "refs/tags/v0.1.0",
+  "sha": "0000000000000000000000000000000000000000",
+  "github": {
+    "ref": "refs/tags/v0.1.0",
+    "ref_name": "v0.1.0",
+    "repository": "jukanntenn/deskwarden",
+    "repository_owner": "jukanntenn",
+    "event_name": "push"
+  }
+}

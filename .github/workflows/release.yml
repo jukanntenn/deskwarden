@@ -8,10 +8,61 @@ on:
 permissions:
   contents: write
 
+# Never cancel an in-flight release: two tags in quick succession must both
+# produce releases (the second one wins the `latest` pointer).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # ubuntu-latest on purpose: this job is the release pipeline's local-verifiable
+  # surface (`act` can run it end-to-end, see RELEASE.md §8). It gates the
+  # build so a drifted or mis-tagged release fails here instead of shipping.
+  metadata:
+    name: Validate tag + three-way version sync
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Strict semver gate + consistency gate: the tag must be v-prefixed
+      # semver AND equal the version in package.json / Cargo.toml /
+      # tauri.conf.json (spec 12 §3.5 three-way sync). This is the CI
+      # counterpart of the spec 23 F22 audit finding (sync script drifting
+      # from tauri.conf.json): a tag that disagrees with the repo fails
+      # the workflow instead of producing a mismatched release.
+      - name: Resolve semver and verify version sync
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF#refs/tags/}"
+          version="${tag#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag $tag is not v-prefixed semver (expected vX.Y.Z with optional hyphenated prerelease)"
+            exit 1
+          fi
+          pkg_version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n1)
+          tauri_version=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          if [ "$version" != "$pkg_version" ] || [ "$version" != "$cargo_version" ] || [ "$version" != "$tauri_version" ]; then
+            echo "::error::tag version $version does not match package.json ($pkg_version), Cargo.toml ($cargo_version) or tauri.conf.json ($tauri_version)"
+            echo "::error::fix: python scripts/sync_version.py, or re-tag with the bumped version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build NSIS + publish release
     runs-on: windows-latest
+    needs: metadata
     steps:
       - uses: actions/checkout@v4
 
@@ -38,25 +89,6 @@ jobs:
         with:
           workspaces: src-tauri
 
-      # Strict semver gate: tags are v-prefixed semver; a tag without a
-      # hyphenated prerelease suffix is a stable release candidate, anything
-      # else (v1.2.3-rc.1) is published as a prerelease. Malformed tags fail
-      # the workflow instead of shipping as "stable".
-      - name: Resolve release type
-        id: semver
-        shell: bash
-        run: |
-          tag="${GITHUB_REF#refs/tags/}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::tag $tag is not v-prefixed semver (expected vX.Y.Z with optional hyphenated prerelease)"
-            exit 1
-          fi
-          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          fi
-
       # Build the NSIS installer + updater signature + latest.json.
       # `TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
       # come from repo secrets (spec 12 §3.3). Windows code-signing secrets
@@ -69,8 +101,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: 'Deskwarden ${{ github.ref_name }}'
+          releaseName: Deskwarden ${{ needs.metadata.outputs.version }}
           releaseDraft: true
-          prerelease: ${{ steps.semver.outputs.prerelease }}
+          prerelease: ${{ needs.metadata.outputs.prerelease }}
           generateReleaseNotes: true
           args: --bundles nsis
