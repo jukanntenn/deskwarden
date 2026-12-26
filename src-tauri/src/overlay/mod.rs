@@ -20,6 +20,8 @@ pub mod caret;
 pub mod position;
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
 use crate::autofill::saved_hwnd;
@@ -38,6 +40,54 @@ pub const MAIN_LABEL: &str = "main";
 const DEFAULT_OVERLAY_WIDTH: i32 = 420;
 const DEFAULT_OVERLAY_HEIGHT: i32 = 400;
 const DEFAULT_PADDING: i32 = 12;
+
+/// Grace period (ms) during which a focus loss of the freshly summoned
+/// overlay is ignored. Showing the overlay moves the focus across the
+/// window, its WebView2 child and the search input, which produces
+/// transient focus events; treating the first one as "the user left the
+/// overlay" would close the popup before the user can type a query.
+const SUMMON_GRACE_MS: u64 = 1_000;
+
+/// Deadline (unix millis) until which focus losses are ignored.
+static SUMMON_GRACE_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Whether the overlay is still inside its summon grace period.
+pub fn in_summon_grace() -> bool {
+    now_ms() < SUMMON_GRACE_UNTIL_MS.load(Ordering::Relaxed)
+}
+
+/// Hide the overlay if, once the grace period has elapsed, it still does not
+/// own the foreground. A summon that could not take the focus would
+/// otherwise leave an unfocused popup on screen that swallows no keystrokes.
+pub fn hide_if_unfocused_after_grace(window: tauri::Window) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(SUMMON_GRACE_MS + 300));
+        if !window.is_visible().unwrap_or(false) {
+            return;
+        }
+        #[cfg(windows)]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+            let fg = unsafe { GetForegroundWindow() };
+            let own = crate::win::hwnd_of(&window)
+                .map(|h| h.0)
+                .unwrap_or(std::ptr::null_mut());
+            if fg.0 != own {
+                tracing::warn!("overlay never took the foreground; hiding it");
+                let _ = window.hide();
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = window;
+    });
+}
 
 /// Payload of the `overlay:opened` event.
 #[derive(Debug, Clone, Serialize)]
@@ -108,6 +158,7 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
 
     // 2. Capture the foreground window + its input caret (injection target
     //    and popup anchor, spec 06 §5.5).
+    let started = std::time::Instant::now();
     saved_hwnd::save();
 
     let overlay = app
@@ -117,7 +168,9 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     // 3. Anchor: the focused input's caret, cascading UIA TextPattern →
     //    GetGUIThreadInfo → mouse cursor. The cascade's mouse fallback always
     //    succeeds, so `cursor` is only `None` on a non-Windows build.
+    let caret_started = std::time::Instant::now();
     let cursor = caret::resolve_caret();
+    let caret_ms = caret_started.elapsed().as_millis() as u64;
     let workarea = resolve_workarea(&overlay, cursor);
     let cursor = cursor.unwrap_or(PhysicalCursor {
         x: workarea.left + (workarea.right - workarea.left) / 2,
@@ -131,11 +184,30 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     // 6. Apply geometry + show.
     overlay.set_size(PhysicalSize::new(popup.width, popup.height))?;
     overlay.set_position(PhysicalPosition::new(pos.x, pos.y))?;
+    // Open the summon grace period: showing the overlay moves the focus
+    // between the window, its webview and the search input, and those
+    // transient focus events must not close the freshly opened popup.
+    SUMMON_GRACE_UNTIL_MS.store(now_ms() + SUMMON_GRACE_MS, Ordering::Relaxed);
     overlay.show()?;
-    let _ = overlay.set_focus();
+    // Focus the overlay so its search box receives the keyboard.
+    focus_overlay(&overlay);
+    // Focusing the top-level window is not enough: the WebView2 controller
+    // keeps its own keyboard focus, so the user's keystrokes (search query,
+    // ↑↓/Enter) would never reach the overlay UI. Move the focus into the
+    // webview itself (spec 05 §3.2 step 6, spec 10 §3.4 auto-focus).
+    let webview: &tauri::Webview = AsRef::<tauri::Webview>::as_ref(&overlay);
+    let _ = webview.set_focus();
 
     // 7. Notify the frontend.
     let _ = overlay.emit("overlay:opened", OpenedPayload { direction });
+    // The hotkey path is the product's core latency promise (spec 05 §3.5):
+    // the popup must appear within 100 ms. `caret_ms` isolates the UIA
+    // cascade, the rest is geometry + show.
+    tracing::info!(
+        duration_ms = started.elapsed().as_millis() as u64,
+        caret_ms,
+        "overlay summoned"
+    );
     Ok(())
 }
 
@@ -160,6 +232,59 @@ fn resolve_workarea(overlay: &tauri::WebviewWindow, cursor: Option<PhysicalCurso
         bottom: 1080,
     }
 }
+
+/// Bring the overlay to the foreground so its search box receives the
+/// keyboard.
+///
+/// A bare `SetForegroundWindow` is subject to the Windows foreground lock:
+/// the app usually does not own the foreground (the user is typing in
+/// another application), so the call is silently ignored. The overlay then
+/// appears but stays unfocused — every keystroke meant for its search box
+/// leaks into the application the user was working in. Borrowing the
+/// foreground thread's allowance via `AttachThreadInput` is the standard
+/// workaround (KeePassXC, Bitwarden's `windows_focus.rs`).
+#[cfg(windows)]
+fn focus_overlay(overlay: &tauri::WebviewWindow) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+    };
+
+    // Tauri links `windows` 0.61 while this crate links 0.62, so the
+    // HWND wrappers are distinct types. The conversion lives in one place
+    // (`crate::win`) so the version skew has a single owner.
+    let Some(hwnd) = crate::win::hwnd_of(overlay) else {
+        return;
+    };
+    // SAFETY: plain Win32 window-state calls on an HWND we own;
+    // AttachThreadInput is paired with its matching detach.
+    unsafe {
+        let fg = GetForegroundWindow();
+        let fg_tid = GetWindowThreadProcessId(fg, None);
+        let cur_tid = GetCurrentThreadId();
+        let borrowed = fg_tid != 0 && fg_tid != cur_tid;
+        if borrowed {
+            let _ = AttachThreadInput(cur_tid, fg_tid, true);
+        }
+        let ok = SetForegroundWindow(hwnd);
+        let _ = BringWindowToTop(hwnd);
+        let after = GetForegroundWindow();
+        tracing::info!(
+            focus_ok = ok.0 != 0,
+            borrowed,
+            fg_before = fg.0 as usize,
+            fg_after = after.0 as usize,
+            overlay = hwnd.0 as usize,
+            "overlay focus requested"
+        );
+        if borrowed {
+            let _ = AttachThreadInput(cur_tid, fg_tid, false);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn focus_overlay(_overlay: &tauri::WebviewWindow) {}
 
 /// Hide the overlay (reuses the window — does not destroy it).
 pub fn hide(app: &AppHandle) {

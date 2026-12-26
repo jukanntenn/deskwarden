@@ -28,6 +28,7 @@ pub mod secrets;
 pub mod telemetry;
 pub mod tray;
 pub mod vault;
+pub mod win;
 
 use std::sync::Mutex;
 
@@ -118,7 +119,16 @@ pub fn run() {
             // Overlay loses focus → hide (spec 05 §3.4).
             if let WindowEvent::Focused(false) = event {
                 if window.label() == crate::overlay::OVERLAY_LABEL {
-                    let _ = window.hide();
+                    if crate::overlay::in_summon_grace() {
+                        // Transient focus change inside the freshly summoned
+                        // overlay (window ↔ webview ↔ search input): do not
+                        // close it yet, but make sure it really owns the
+                        // focus once the grace period is over.
+                        tracing::info!("overlay focus loss ignored inside summon grace");
+                        crate::overlay::hide_if_unfocused_after_grace(window.clone());
+                    } else {
+                        let _ = window.hide();
+                    }
                 }
             }
         })
