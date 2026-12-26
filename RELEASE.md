@@ -135,6 +135,8 @@ GitHub Actions 的 workflow 改动必须先在本地验证，避免"推送 → C
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`                   | 私钥口令                       | ✅ 已配置   |
 | `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` | Windows 代码签名               | ⏸ 预留空    |
 
+> **配置方式坑**：PowerShell 管道（`Get-Content key.txt | gh secret set NAME`）会给 secret 注入编码脏字节，CI 里 tauri 报 `failed to decode base64 secret key: Invalid symbol`。用字节精确方式：`cmd /c "gh secret set NAME --repo <owner>/<repo> < key.txt"`；私钥文件本身不能有 BOM。
+
 禁止把私钥写进仓库、CI 日志或 `.env`（Tauri 文档明确：updater 私钥不能放 .env，必须走 CI secret）。
 
 ## 10. 失败与回滚
