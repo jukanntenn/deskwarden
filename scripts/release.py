@@ -108,6 +108,44 @@ def main() -> int:
         print(status.stdout, file=sys.stderr)
         return 1
 
+    # 1b. Never tag a commit that is behind origin/main: the Release workflow
+    # reads .github/workflows/release.yml FROM the tagged commit, so a stale
+    # tag ships a stale workflow (e.g. the pnpm action-setup version clash
+    # that failed v0.2.0-alpha.2). Merge origin/main first.
+    subprocess.run(["git", "fetch", "origin", "main"], cwd=REPO_ROOT, capture_output=True, text=True)
+    ahead = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", "origin/main", "HEAD"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if ahead.returncode != 0:
+        print(
+            "ERROR: HEAD is behind origin/main; merge origin/main before tagging "
+            "(the Release workflow runs the workflow file from the tagged commit).",
+            file=sys.stderr,
+        )
+        return 1
+
+    # 1b. Never tag a commit that is behind origin/main: the Release workflow
+    # reads .github/workflows/release.yml FROM the tagged commit, so a stale
+    # tag ships a stale workflow (e.g. the pnpm action-setup version clash
+    # that failed v0.2.0-alpha.2). Merge origin/main first.
+    subprocess.run(["git", "fetch", "origin", "main"], cwd=REPO_ROOT, capture_output=True, text=True)
+    ahead = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", "origin/main", "HEAD"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if ahead.returncode != 0:
+        print(
+            "ERROR: HEAD is behind origin/main; merge origin/main before tagging "
+            "(the Release workflow runs the workflow file from the tagged commit).",
+            file=sys.stderr,
+        )
+        return 1
+
     # 2. Full prek gate — the same commands CI runs.
     run(["prek", "run", "--all-files"], gate="prek full gate")
     run(["prek", "run", "--all-files", "--stage", "pre-push"], gate="prek test gate")
