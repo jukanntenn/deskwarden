@@ -51,4 +51,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
+# Git worktrees
+.worktrees/
+
 .zcode/plans/
