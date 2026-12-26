@@ -42,6 +42,11 @@ pub enum AppError {
     VaultTwoFactorRequired { providers: Vec<TwoFactorProvider> },
     #[error("Two-factor code invalid")]
     VaultTwoFactorInvalid,
+    /// The requested two-step method is not enabled for the account (the
+    /// server has several methods enrolled and the chosen one is not among
+    /// them). The user has to pick another method.
+    #[error("Two-factor method unavailable")]
+    VaultTwoFactorMethodUnavailable { method: u8 },
     #[error("Authentication failed")]
     VaultAuthFailed,
 
@@ -92,6 +97,9 @@ impl AppError {
             AppError::VaultSessionInvalid => "VAULT_SESSION_INVALID",
             AppError::VaultTwoFactorRequired { .. } => "VAULT_TWO_FACTOR_REQUIRED",
             AppError::VaultTwoFactorInvalid => "VAULT_TWO_FACTOR_INVALID",
+            AppError::VaultTwoFactorMethodUnavailable { .. } => {
+                "VAULT_TWO_FACTOR_METHOD_UNAVAILABLE"
+            }
             AppError::VaultAuthFailed => "VAULT_AUTH_FAILED",
             AppError::VaultCliNotFound { .. } => "VAULT_CLI_NOT_FOUND",
             AppError::VaultCliError => "VAULT_CLI_ERROR",
@@ -116,6 +124,9 @@ impl AppError {
         match self {
             AppError::VaultTwoFactorRequired { providers } => serde_json::json!({
                 "providers": providers,
+            }),
+            AppError::VaultTwoFactorMethodUnavailable { method } => serde_json::json!({
+                "method": method,
             }),
             AppError::VaultCliNotFound { searched_paths } => serde_json::json!({
                 "searchedPaths": searched_paths,
@@ -144,6 +155,7 @@ impl AppError {
             AppError::VaultNotLoggedIn => Some("go_login"),
             AppError::VaultLocked | AppError::VaultSessionInvalid => Some("go_unlock"),
             AppError::VaultTwoFactorInvalid => Some("retry_totp"),
+            AppError::VaultTwoFactorMethodUnavailable { .. } => Some("choose_two_factor_method"),
             AppError::VaultAuthFailed => Some("check_credentials"),
             AppError::VaultCliNotFound { .. } => Some("install_cli"),
             AppError::VaultCliError => Some("check_bw_status"),
@@ -252,6 +264,7 @@ mod tests {
             AppError::VaultSessionInvalid,
             AppError::VaultTwoFactorRequired { providers: vec![] },
             AppError::VaultTwoFactorInvalid,
+            AppError::VaultTwoFactorMethodUnavailable { method: 1 },
             AppError::VaultAuthFailed,
             AppError::VaultCliNotFound {
                 searched_paths: vec![],

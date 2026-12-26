@@ -65,6 +65,14 @@ export interface TwoFactorProvider {
   name: string;
 }
 
+/**
+ * Result of `vault_login` (spec 03 §3.5).
+ *
+ * A pending two-step challenge arrives as the structured
+ * `VAULT_TWO_FACTOR_REQUIRED` error (spec 08 §3.3), not as a success value.
+ */
+export type LoginOutcome = { status: 'loggedIn' } | { status: 'twoFactorCodeSent'; method: number };
+
 /** The dynamic settings layer (spec 09 §5.2). */
 export interface Settings {
   theme: 'light' | 'dark' | 'system' | null;

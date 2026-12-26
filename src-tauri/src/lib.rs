@@ -90,9 +90,10 @@ pub fn run() {
                 if let Ok(bw) = commands::vault::bw_path(&app_handle) {
                     match vault::cli::status(&bw).await {
                         Ok(status) if status.state == vault::models::VaultState::Unlocked => {
-                            if let Err(e) = vault::cache::warmup_after_unlock(&bw).await {
+                            if let Err(e) = vault::cache::refresh(&bw).await {
                                 tracing::warn!(error = %e.error_code(), "startup warmup failed");
                             }
+                            commands::vault::spawn_refresher(&app_handle);
                         }
                         Ok(status) => {
                             tracing::info!(state = ?status.state, "vault initial state");

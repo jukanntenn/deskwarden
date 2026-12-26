@@ -23,7 +23,7 @@
 use std::path::PathBuf;
 use std::process::Stdio;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
 use crate::error::{AppError, AppResult, TwoFactorProvider};
@@ -52,6 +52,60 @@ const TWO_FACTOR_REQUIRED_CODE: i32 = 6;
 /// supported password source — this env-based path keeps the password out of
 /// the process argument list (same posture as `BW_SESSION`).
 const PASSWORD_ENV: &str = "BW_PASSWORD";
+
+/// Two-step method ids (Bitwarden's `TwoFactorProviderType`, verified
+/// against `libs/common/src/auth/enums/two-factor-provider-type.ts`):
+/// 0 = Authenticator (TOTP), 1 = Email, 2 = Duo, 3 = YubiKey, 7 = WebAuthn.
+pub const TWO_FACTOR_AUTHENTICATOR: u8 = 0;
+pub const TWO_FACTOR_EMAIL: u8 = 1;
+pub const TWO_FACTOR_DUO: u8 = 2;
+pub const TWO_FACTOR_YUBIKEY: u8 = 3;
+
+/// The two-step methods this client can drive through a non-interactive
+/// `bw` spawn.
+///
+/// WebAuthn (7) is deliberately absent: it needs an interactive browser
+/// ceremony, which a `--nointeraction` spawn cannot perform. The server stays
+/// the authority on what an account actually has enrolled — the CLI rejects a
+/// method the account does not use.
+const SUPPORTED_TWO_FACTOR_METHODS: [(u8, &str); 4] = [
+    (TWO_FACTOR_AUTHENTICATOR, "Authenticator"),
+    (TWO_FACTOR_EMAIL, "Email"),
+    (TWO_FACTOR_DUO, "Duo"),
+    (TWO_FACTOR_YUBIKEY, "YubiKey"),
+];
+
+/// The provider descriptors handed to the frontend.
+fn supported_two_factor_providers() -> Vec<TwoFactorProvider> {
+    SUPPORTED_TWO_FACTOR_METHODS
+        .iter()
+        .map(|(method, name)| TwoFactorProvider {
+            method: *method,
+            name: (*name).to_string(),
+        })
+        .collect()
+}
+
+/// Outcome of a `bw login` attempt (spec 03 §3.5, 08 §3.2).
+///
+/// A *pending* two-step challenge is not an outcome but an error
+/// (`AppError::VaultTwoFactorRequired` / `VaultTwoFactorMethodUnavailable`)
+/// — that is the structured contract spec 08 §3.3 prescribes. This enum
+/// carries the two non-error results.
+///
+/// The CLI is stateless: it validates the chosen method against the
+/// account's enrolled methods but never reports that list, so the two-step
+/// flow is user-driven — the app offers every method it can drive and the
+/// server decides which one is valid.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum LoginOutcome {
+    /// The vault is unlocked and Deskwarden holds the session key.
+    LoggedIn,
+    /// The two-step code was requested from the account's email provider;
+    /// the login still needs the code the user receives.
+    TwoFactorCodeSent { method: u8 },
+}
 
 /// The `--response` envelope returned by `bw` commands.
 ///
@@ -181,7 +235,7 @@ pub fn bw_command_with_password(bw: &PathBuf, password: &Zeroizing<String>) -> A
 /// Failures are classified by the stable `errorCode` first, with a sanitized
 /// `message` substring match as a fallback for codes we have not enumerated.
 /// The raw message is never copied into [`AppError`] context fields.
-async fn run_bw(mut cmd: Command) -> AppResult<BwResponse> {
+async fn run_bw_envelope(mut cmd: Command) -> AppResult<BwResponse> {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -189,8 +243,12 @@ async fn run_bw(mut cmd: Command) -> AppResult<BwResponse> {
 
     // Try to parse stdout as the --response envelope. If it isn't valid JSON
     // (older bw, or a crash), fall back to VaultCliError.
-    let parsed: BwResponse =
-        serde_json::from_slice(&output.stdout).map_err(|_| AppError::VaultCliError)?;
+    serde_json::from_slice(&output.stdout).map_err(|_| AppError::VaultCliError)
+}
+
+/// Run a command and classify a `success:false` envelope into an error.
+async fn run_bw(cmd: Command) -> AppResult<BwResponse> {
+    let parsed = run_bw_envelope(cmd).await?;
 
     if parsed.success {
         return Ok(parsed);
@@ -255,7 +313,18 @@ fn classify_failure(error_code: Option<i32>, message: Option<String>) -> AppErro
         "login failed." => return AppError::VaultTwoFactorInvalid,
         _ => {}
     }
-    if msg.starts_with("invalid totp code") {
+    // A rejected two-step code. The wording comes from the server, so every
+    // provider's phrasing is listed (live-probed 2026-12-26 against
+    // Vaultwarden):
+    //   * Authenticator/TOTP -> "Invalid TOTP code! Server time: ... IP: ..."
+    //   * E-mail             -> "Token is invalid! IP: ..."
+    //   * a used/expired mail-> "Token has expired" / "No token available! IP: ..."
+    if msg.starts_with("invalid totp code")
+        || msg.starts_with("token is invalid")
+        || msg.starts_with("token has expired")
+        || msg.starts_with("no token available")
+        || msg.starts_with("two-step token is invalid")
+    {
         return AppError::VaultTwoFactorInvalid;
     }
     if msg.contains("username or password") {
@@ -309,31 +378,149 @@ pub async fn status(bw: &PathBuf) -> AppResult<VaultStatus> {
     })
 }
 
-/// `bw login <email> --passwordenv BW_PASSWORD [--method 0 --code <totp>]`.
-/// Sets the session on success.
+/// `bw login <email> --passwordenv BW_PASSWORD [--method <m> --code <code>]`.
 ///
 /// The master password is delivered via the `BW_PASSWORD` env var + the
 /// `--passwordenv` flag; `bw` reads it from there rather than from a positional
-/// argument or stdin (see [`bw_command_with_password`]). 2FA, when supplied,
-/// always uses method `0` (TOTP) — the only second factor supported in the
-/// first version (spec 03 §3.5 / F-03-8).
+/// argument or stdin (see [`bw_command_with_password`]).
+///
+/// # Two-step login
+///
+/// `--method` selects the two-step provider (Bitwarden's
+/// `TwoFactorProviderType`: 0 = Authenticator/TOTP, 1 = Email, 2 = Duo,
+/// 3 = YubiKey) and `--code` carries the code the user produced. Both are
+/// forwarded verbatim — the CLI owns the conversation with the server:
+///
+/// * `--code` without `--method` → the CLI auto-selects the account's single
+///   enrolled provider (`login.command.ts`: `selectedProvider == null` →
+///   `twoFactorProviders.length === 1` → take it).
+/// * `--method <m>` naming a provider the account does not use → the CLI
+///   answers `"Login failed. No provider selected."`.
+/// * `--method 1` (Email) without `--code` → the CLI asks the server to
+///   deliver a verification email and then reports `"Code is required."`.
+///
+/// The CLI never reports the account's enrolled provider list in the
+/// `--response` envelope, so the app offers every provider it can drive and
+/// lets the CLI/server adjudicate (spec 03 §3.5, 08 §3.3).
 pub async fn login(
     bw: &PathBuf,
     email: &str,
     password: &Zeroizing<String>,
-    totp: Option<&str>,
-) -> AppResult<()> {
+    method: Option<u8>,
+    code: Option<&str>,
+) -> AppResult<LoginOutcome> {
     let mut cmd = bw_command_with_password(bw, password)?;
     cmd.args(["login", email, "--passwordenv", PASSWORD_ENV]);
-    if let Some(code) = totp {
-        cmd.args(["--method", "0", "--code", code]);
+    if let Some(m) = method {
+        let m = m.to_string();
+        cmd.args(["--method", m.as_str()]);
     }
-    let resp = run_bw(cmd).await?;
-    // Session key is in data.raw on successful login.
-    if let Some(raw) = resp.data.get("raw").and_then(|v| v.as_str()) {
-        session::set(raw.as_bytes().to_vec())?;
+    if let Some(c) = code {
+        cmd.args(["--code", c]);
     }
-    Ok(())
+    // Inspect the envelope directly: a failure may still be recoverable
+    // (see the "already logged in" handling below).
+    let resp = run_bw_envelope(cmd).await?;
+
+    if resp.success {
+        // Session key is in data.raw on successful login.
+        if let Some(raw) = resp.data.get("raw").and_then(|v| v.as_str()) {
+            if !raw.is_empty() {
+                session::set(raw.as_bytes().to_vec())?;
+                return Ok(LoginOutcome::LoggedIn);
+            }
+        }
+        // Success without a session key would leave the app without one.
+        // Fall back to an explicit unlock so the vault is always usable.
+        unlock(bw, password).await?;
+        return Ok(LoginOutcome::LoggedIn);
+    }
+
+    // The CLI keeps the account between runs, so logging in again for the
+    // same account is answered with "You are already logged in as <email>."
+    // (live probe 2026-12-26, `bw 2026.7.0`). The intent of a login is to
+    // end up with an unlocked session, so unlock the existing account with
+    // the same master password instead of failing with an opaque CLI error.
+    if let Some(existing) = already_logged_in_email(&resp.message) {
+        if existing.eq_ignore_ascii_case(email) {
+            unlock(bw, password).await?;
+            return Ok(LoginOutcome::LoggedIn);
+        }
+        // A different account is already in the CLI — the credentials the
+        // user typed do not apply to it.
+        return Err(AppError::VaultAuthFailed);
+    }
+
+    let msg = resp
+        .message
+        .clone()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+
+    // "Code is required." — the CLI picked a two-step method but no code was
+    // supplied. With `--method 1` (Email) and no code the CLI has just
+    // requested the verification email (see the CLI's login command), so the
+    // app can tell the user to expect it.
+    //
+    // Without `--method` the CLI auto-selects the account's only enrolled
+    // provider, so this answer means "one code is missing" and the app must
+    // ask for it.
+    if msg == "code is required." {
+        if method == Some(TWO_FACTOR_EMAIL) && code.is_none() {
+            return Ok(LoginOutcome::TwoFactorCodeSent {
+                method: TWO_FACTOR_EMAIL,
+            });
+        }
+        return Err(AppError::VaultTwoFactorRequired {
+            providers: supported_two_factor_providers(),
+        });
+    }
+
+    // "Login failed. No provider selected." — the account has more than one
+    // two-step method enrolled and the requested one is not among them.
+    //
+    // The CLI only reaches that answer in two situations, and the app must
+    // react differently to each:
+    //
+    // * the caller named a method → that method is not enrolled → the user
+    //   has to pick another one (`VaultTwoFactorMethodUnavailable`).
+    // * the caller named no method → the account has several providers and
+    //   the app cannot know which one → the user has to choose
+    //   (`VaultTwoFactorRequired`, the provider picker is rendered).
+    if msg == "login failed. no provider selected." {
+        return match method {
+            Some(m) => Err(AppError::VaultTwoFactorMethodUnavailable { method: m }),
+            None => Err(AppError::VaultTwoFactorRequired {
+                providers: supported_two_factor_providers(),
+            }),
+        };
+    }
+
+    // The server refuses a provider the account does not use
+    // (`twofactor_auth`: "Invalid two factor provider"). The CLI only
+    // forwards a provider it picked itself, so this means the account's
+    // enrolled set changed under us — the user has to pick another method.
+    if msg == "invalid two factor provider" {
+        return Err(AppError::VaultTwoFactorMethodUnavailable {
+            method: method.unwrap_or_default(),
+        });
+    }
+
+    Err(classify_failure(resp.error_code, resp.message))
+}
+
+/// Extract the account email from the CLI's "already logged in" message.
+/// Live shape (`bw 2026.7.0`): `You are already logged in as <email>.`
+fn already_logged_in_email(message: &Option<String>) -> Option<String> {
+    let msg = message.as_deref()?.trim();
+    let rest = msg.strip_prefix("You are already logged in as ")?;
+    let email = rest.trim().trim_end_matches('.').trim();
+    if email.is_empty() {
+        None
+    } else {
+        Some(email.to_string())
+    }
 }
 
 /// `bw unlock --passwordenv BW_PASSWORD`. Captures the session key from the
@@ -498,6 +685,21 @@ mod tests {
         );
     }
 
+    /// The CLI refuses a second login for an account it already holds
+    /// (`base-program.ts` `exitIfAuthed`): "You are already logged in as
+    /// <email>." The message must be recognised so the app can unlock the
+    /// existing account instead of failing with an opaque CLI error.
+    #[test]
+    fn recognises_already_logged_in_message() {
+        let msg = Some("You are already logged in as deskwarden.e2e@example.com.".to_string());
+        assert_eq!(
+            already_logged_in_email(&msg).as_deref(),
+            Some("deskwarden.e2e@example.com")
+        );
+        assert!(already_logged_in_email(&Some("Code is required.".into())).is_none());
+        assert!(already_logged_in_email(&None).is_none());
+    }
+
     /// A fixture that mimics `bw list items --response` output, used to
     /// verify the envelope + cipher parsing path without spawning bw.
     #[test]
@@ -614,6 +816,31 @@ mod tests {
             Some("Invalid TOTP code! Server time: 2026-08-08 09:07:39 UTC IP: 192.0.2.1".into()),
         );
         assert!(matches!(err, AppError::VaultTwoFactorInvalid));
+    }
+
+    /// The e-mail two-step provider rejects a wrong code with a different
+    /// wording than the authenticator does (live-probed 2026-12-26 against
+    /// Vaultwarden: `email::validate_email_code_str` -> "Token is invalid!").
+    #[test]
+    fn invalid_email_code_from_real_server_message() {
+        let err = classify_failure(None, Some("Token is invalid! IP: 172.19.0.1".into()));
+        assert!(matches!(err, AppError::VaultTwoFactorInvalid));
+    }
+
+    /// A mail code that was already used or has expired.
+    #[test]
+    fn expired_or_used_email_code_is_a_two_factor_failure() {
+        for msg in [
+            "Token has expired",
+            "No token available! IP: 172.19.0.1",
+            "Two-step token is invalid. Try again.",
+        ] {
+            let err = classify_failure(None, Some(msg.into()));
+            assert!(
+                matches!(err, AppError::VaultTwoFactorInvalid),
+                "{msg} must map to VaultTwoFactorInvalid"
+            );
+        }
     }
 
     #[test]

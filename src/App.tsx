@@ -66,7 +66,7 @@ export default function App() {
       <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-foreground)]">
         <Header showLanguageSwitch currentLanguage={lang} onLanguageChange={handleLanguageChange} />
         <main className="mx-auto max-w-xl p-6">
-          {view === 'login' && <LoginForm onSuccess={() => setView('unlock')} />}
+          {view === 'login' && <LoginForm onSuccess={() => setView('settings')} />}
           {view === 'unlock' && <UnlockForm onSuccess={() => setView('settings')} />}
           {view === 'settings' && <SettingsPage />}
         </main>

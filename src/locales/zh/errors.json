@@ -5,6 +5,7 @@
     "goLogin": "打开登录界面。",
     "goUnlock": "打开解锁界面。",
     "retryTotp": "请检查验证器并重试。",
+    "chooseTwoFactorMethod": "请更换验证方式后重试。",
     "checkCredentials": "请检查凭据后重试。",
     "installCli": "安装 Bitwarden CLI：`winget install Bitwarden.CLI`。",
     "checkBwStatus": "在终端运行 `bw status` 查看详情。",

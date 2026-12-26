@@ -5,24 +5,35 @@
   "sessionInvalid": "会话已过期——请重新解锁",
   "twoFactorRequired": "需要双因素认证",
   "twoFactorInvalid": "双因素验证码无效",
+  "twoFactorMethodUnavailable": "此账号未启用该验证方式，请更换一种。",
   "authFailed": "邮箱或密码错误",
   "cliNotFound": "未找到 Bitwarden CLI (bw)。请安装后重试。",
   "cliError": "Bitwarden CLI 出错。请检查 bw 状态。",
   "syncFailed": "密码库同步失败，请稍后重试。",
   "itemNotFound": "未找到该条目。",
   "listFailed": "无法加载密码库条目。",
+  "loading": "正在加载密码库条目…",
   "login": {
     "title": "登录 Bitwarden",
     "email": "邮箱",
     "password": "主密码",
     "submit": "登录",
     "twoFactor": "双因素验证码",
-    "sendCode": "发送验证码"
+    "twoFactorMethod": "验证方式",
+    "twoFactorCodeSent": "已请求发送验证码，请查收邮箱。",
+    "sendCode": "发送验证码",
+    "submitWithCode": "验证并登录",
+    "providerAuthenticator": "身份验证器应用",
+    "providerEmail": "邮箱",
+    "providerDuo": "Duo",
+    "providerYubiKey": "YubiKey",
+    "providerUnknown": "其他"
   },
   "unlock": {
     "title": "解锁密码库",
     "password": "主密码",
-    "submit": "解锁"
+    "submit": "解锁",
+    "preparing": "正在解锁并同步密码库…"
   },
   "search": {
     "placeholder": "搜索密码库条目…"

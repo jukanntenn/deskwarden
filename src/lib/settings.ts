@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Settings, VaultStatus, CipherSummary } from './types';
+import type { Settings, VaultStatus, CipherSummary, LoginOutcome } from './types';
 
 /** Read all dynamic settings from the store (spec 09 §5.4). */
 export async function settingsGet(): Promise<Settings> {
@@ -21,8 +21,26 @@ export async function configReload(): Promise<void> {
 export async function vaultStatus(): Promise<VaultStatus> {
   return invoke<VaultStatus>('vault_status');
 }
-export async function vaultLogin(email: string, password: string, totp?: string): Promise<void> {
-  return invoke('vault_login', { email, password, totp: totp ?? null });
+/**
+ * Log in, optionally answering a two-step challenge.
+ *
+ * `method` selects the provider (0 = Authenticator/TOTP, 1 = Email, 2 = Duo,
+ * 3 = YubiKey) and `code` carries the code the user produced. A pending
+ * challenge is rejected with the structured `VAULT_TWO_FACTOR_REQUIRED`
+ * error (spec 03 §3.5, 08 §3.3).
+ */
+export async function vaultLogin(
+  email: string,
+  password: string,
+  method?: number,
+  code?: string
+): Promise<LoginOutcome> {
+  return invoke<LoginOutcome>('vault_login', {
+    email,
+    password,
+    method: method ?? null,
+    code: code ?? null,
+  });
 }
 export async function vaultUnlock(password: string): Promise<void> {
   return invoke('vault_unlock', { password });
