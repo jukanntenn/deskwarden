@@ -62,7 +62,7 @@ Runs the full prek gate, bumps `package.json`, syncs Cargo.toml + tauri.conf.jso
 
 ### Scripts
 
-`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `release.py` (the release flow above).
+`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `ensure_frontend_dist.py` (creates the `dist/` placeholder `tauri::generate_context!()` needs; called by the `frontend-dist-placeholder` prek hook), `release.py` (the release flow above).
 
 ## Project Structure
 
@@ -115,7 +115,7 @@ src/
 specs/deskwarden/         Authoritative specifications (read first)
 docs/archive/             Archived DropVoice documentation (reference only)
 site/                     Marketing site (pnpm workspace member; own prek.toml)
-scripts/                  Python tooling (sync-agents / sync_version / release)
+scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / release)
 prek.toml                 Quality-gate single source of truth (workspace root)
 .claude/ .zcode/ .codex/ .opencode/   AI tool hooks (thin prek adapters)
 ```

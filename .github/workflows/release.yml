@@ -16,9 +16,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup pnpm
+        # No `version:` input: package.json's `packageManager`
+        # (pnpm@11.0.0) is authoritative, and action-setup@v4 refuses to
+        # run when both are specified.
         uses: pnpm/action-setup@v4
-        with:
-          version: 11
 
       - name: Setup Node
         uses: actions/setup-node@v4
