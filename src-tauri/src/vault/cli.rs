@@ -234,8 +234,65 @@ pub fn bw_command(bw: &PathBuf) -> AppResult<Command> {
         // `tokio::process::Command::creation_flags` is available on Windows
         // without importing the std CommandExt trait.
         cmd.creation_flags(CREATE_NO_WINDOW);
+        // An npm-installed `bw` is a `bw.cmd` shim that resolves `node`
+        // from the child PATH. A GUI app inherits Explorer's PATH snapshot,
+        // which often predates node's install, so the shim dies with
+        // "'node' is not recognized" (exit 1, empty stdout) and every vault
+        // command surfaces as a bare VaultCliError. Append the node dirs we
+        // can resolve so the shim always finds node.
+        ensure_node_on_path(&mut cmd);
     }
     Ok(cmd)
+}
+
+/// Append resolvable node directories to the child's PATH (Windows-only).
+///
+/// Resolution order: the node dir visible to THIS process first (covers a
+/// fresh PATH), then the conventional install locations (covers the stale
+/// GUI snapshot this function exists for). Duplicates are skipped.
+#[cfg(windows)]
+pub(crate) fn ensure_node_on_path(cmd: &mut Command) {
+    let current = std::env::var("PATH").unwrap_or_default();
+    let mut extra: Vec<PathBuf> = Vec::new();
+
+    if let Some(dir) = which_dir_of("node.exe", &current) {
+        extra.push(dir);
+    }
+    for candidate in [r"C:\Program Files\nodejs", r"C:\Program Files (x86)\nodejs"] {
+        let p = PathBuf::from(candidate);
+        if p.is_dir() {
+            extra.push(p);
+        }
+    }
+    if extra.is_empty() {
+        return;
+    }
+
+    let mut augmented = current;
+    for d in &extra {
+        let s = d.to_string_lossy();
+        if !augmented.split(';').any(|p| p.eq_ignore_ascii_case(&s)) {
+            if augmented.is_empty() {
+                augmented = s.to_string();
+            } else {
+                augmented.push(';');
+                augmented.push_str(&s);
+            }
+        }
+    }
+    cmd.env("PATH", augmented);
+}
+
+/// Directory containing `program` on `path` (Windows-only). None if absent.
+#[cfg(windows)]
+fn which_dir_of(program: &str, path: &str) -> Option<PathBuf> {
+    for dir in std::env::split_paths(path) {
+        let candidate = dir.join(program);
+        if candidate.is_file() {
+            return Some(dir);
+        }
+    }
+    None
 }
 
 /// Build a `bw.exe` Command preloaded with the master password via the
@@ -948,6 +1005,49 @@ mod tests {
     fn ignored_status_spawn() {
         // Placeholder; real integration tests live in tests/ and are tagged
         // #[ignore] so CI (no bw login) skips them.
+    }
+
+    /// A GUI app inherits Explorer's PATH snapshot, which can predate node's
+    /// install. The npm `bw.cmd` shim resolves `node` from that PATH, so a
+    /// stale snapshot used to kill every vault command (exit 1, empty
+    /// stdout → VaultCliError). `bw_command` must append the node dirs so the
+    /// shim still runs. Skipped when no npm-installed bw exists on the host.
+    #[tokio::test]
+    async fn stale_path_bw_spawn_finds_node() {
+        let bw = match super::find_bw_program() {
+            Ok(p) if p.ends_with("bw.cmd") => p,
+            _ => return, // npm shim not installed here; nothing to prove.
+        };
+        let mut cmd = Command::new(&bw);
+        cmd.args(["--nointeraction", "--response", "status"]);
+        // Simulate the stale GUI snapshot: system dirs only, then let
+        // bw_command's augmentation re-add the node dirs.
+        cmd.env_clear();
+        cmd.env("PATH", r"C:\Windows\System32;C:\Windows");
+        cmd.env("PATHEXT", ".COM;.EXE;.BAT;.CMD");
+        cmd.env("APPDATA", std::env::var("APPDATA").unwrap());
+        cmd.env("USERPROFILE", std::env::var("USERPROFILE").unwrap());
+        cmd.env("LOCALAPPDATA", std::env::var("LOCALAPPDATA").unwrap());
+        cmd.env("SystemRoot", std::env::var("SystemRoot").unwrap());
+        cmd.env("TEMP", std::env::var("TEMP").unwrap());
+        cmd.env("ComSpec", std::env::var("ComSpec").unwrap());
+        super::ensure_node_on_path(&mut cmd);
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let out = cmd.output().await.expect("spawn ok");
+        assert!(
+            out.status.success(),
+            "bw.cmd failed under a stale PATH: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let parsed: serde_json::Value =
+            serde_json::from_slice(&out.stdout).expect("stdout must be the --response envelope");
+        assert!(
+            parsed.get("success").and_then(|v| v.as_bool()) == Some(true),
+            "envelope: {parsed}; stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     #[test]
