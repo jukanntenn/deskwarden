@@ -62,9 +62,15 @@ pub async fn settings_get(app: tauri::AppHandle) -> AppResult<Settings> {
         language: store
             .get("language")
             .and_then(|v| v.as_str().map(String::from)),
-        hotkey: store
-            .get("hotkey")
-            .and_then(|v| v.as_str().map(String::from)),
+        // Always report the hotkey that is actually in force, so the
+        // settings form shows the registered combo instead of an empty
+        // field when the user never changed it (spec 09 §5.2).
+        hotkey: Some({
+            let stored = store
+                .get("hotkey")
+                .and_then(|v| v.as_str().map(String::from));
+            crate::hotkey::effective_hotkey(stored.as_deref())
+        }),
         autofill_default_action: store
             .get("autofill_default_action")
             .and_then(|v| v.as_str().map(String::from)),
