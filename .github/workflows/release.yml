@@ -89,6 +89,41 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # Compose release notes deterministically. GitHub's auto notes pick
+      # the previous *stable* tag as the compare base, which with an all-
+      # prerelease history yields a wrong or stale "What's Changed"
+      # (v0.2.0-alpha.2 initially duplicated alpha.1's notes). Generate from
+      # the most recent tag merged into HEAD instead, so every release lists
+      # exactly the commits since the previous tag.
+      - name: Compose release notes
+        id: notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          current="${GITHUB_REF_NAME}"
+          prev=$(git tag --merged HEAD --sort=-creatordate | grep -vx "$current" | head -n1 || true)
+          if [ -n "$prev" ]; then
+            range="${prev}..${current}"
+            compare="https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${current}"
+          else
+            range=""
+            compare="https://github.com/${GITHUB_REPOSITORY}/commits/${current}"
+          fi
+          {
+            echo "## What's Changed"
+            if [ -n "$range" ]; then
+              git log --oneline --no-merges "$range" | sed 's/^/* /'
+            fi
+            echo
+            echo "**Full Changelog**: ${compare}"
+          } > notes.md
+          {
+            echo "body"
+            echo "body<<NOTES_EOF"
+            cat notes.md
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       # Build the NSIS installer + updater signature + latest.json.
       # `TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
       # come from repo secrets (spec 12 §3.3). Windows code-signing secrets
@@ -104,5 +139,5 @@ jobs:
           releaseName: Deskwarden ${{ needs.metadata.outputs.version }}
           releaseDraft: true
           prerelease: ${{ needs.metadata.outputs.prerelease }}
-          generateReleaseNotes: true
+          releaseBody: ${{ steps.notes.outputs.body }}
           args: --bundles nsis
