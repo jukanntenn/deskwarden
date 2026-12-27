@@ -1,6 +1,6 @@
 {
   "name": "deskwarden",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "description": "Bitwarden quick-fill menu near cursor",
   "type": "module",
   "packageManager": "pnpm@11.0.0",
