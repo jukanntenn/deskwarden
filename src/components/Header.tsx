@@ -1,5 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
+// The in-app logo is the generated Tauri icon set — the same artwork the OS
+// shows in the taskbar / tray, so there is exactly one source of truth.
+import logo from '../../src-tauri/icons/128x128.png';
+
 interface HeaderProps {
   /** Show the language switcher (main window only). */
   showLanguageSwitch?: boolean;
@@ -13,7 +17,7 @@ export function Header({ showLanguageSwitch, onLanguageChange, currentLanguage }
   return (
     <header className="flex items-center justify-between border-b border-[var(--color-border)] px-6 py-4">
       <div className="flex items-center gap-2">
-        <span className="text-lg font-semibold text-[var(--color-primary)]">🛡️</span>
+        <img src={logo} alt="" aria-hidden className="h-7 w-7 shrink-0" />
         <h1 className="text-lg font-semibold">{t('common:app.name')}</h1>
       </div>
       {showLanguageSwitch && onLanguageChange && (
