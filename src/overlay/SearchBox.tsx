@@ -40,6 +40,9 @@ export function SearchBox({ value, onChange, onEscape, focusSignal }: SearchBoxP
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          // Escape during an IME composition belongs to the IME (it cancels
+          // the candidate), not to the overlay.
+          if (e.nativeEvent.isComposing || e.key === 'Process') return;
           if (e.key === 'Escape') {
             e.preventDefault();
             onEscape();
