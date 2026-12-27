@@ -11,6 +11,7 @@ export type OverlayAction =
   | { type: 'SELECT' }
   | { type: 'INJECT_START' }
   | { type: 'INJECT_DONE' }
+  | { type: 'INJECT_FAILED' }
   | { type: 'HIDE' };
 
 /**
@@ -31,6 +32,11 @@ export function overlayReducer(state: OverlayState, action: OverlayAction): Over
       return state === 'selecting' ? 'injecting' : state;
     case 'INJECT_DONE':
       return state === 'injecting' ? 'hidden' : state;
+    case 'INJECT_FAILED':
+      // The fill could not be delivered; return to the interactive state so
+      // the overlay (kept visible by the backend) shows the error and stays
+      // usable for a retry or Escape.
+      return state === 'injecting' || state === 'selecting' ? 'visible' : state;
     case 'HIDE':
       return 'hidden';
     default:

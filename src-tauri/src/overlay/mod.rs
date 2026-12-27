@@ -202,13 +202,45 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     SUMMON_GRACE_UNTIL_MS.store(now_ms() + SUMMON_GRACE_MS, Ordering::Relaxed);
     overlay.show()?;
     // Focus the overlay so its search box receives the keyboard.
-    focus_overlay(&overlay);
+    let focused = focus_overlay(&overlay);
     // Focusing the top-level window is not enough: the WebView2 controller
     // keeps its own keyboard focus, so the user's keystrokes (search query,
     // ↑↓/Enter) would never reach the overlay UI. Move the focus into the
     // webview itself (spec 05 §3.2 step 6, spec 10 §3.4 auto-focus).
     let webview: &tauri::Webview = AsRef::<tauri::Webview>::as_ref(&overlay);
     let _ = webview.set_focus();
+
+    // Activation is not always granted: when the foreground window belongs to
+    // an immersive / low-integrity shell surface (e.g. the Windows 11 taskbar
+    // search flyout, SearchHost runs at Low integrity) Windows refuses both
+    // AttachThreadInput and SetForegroundWindow, and the shell surface also
+    // sits above ordinary topmost windows. The overlay is then neither
+    // visible nor focusable and every keystroke the user types goes into the
+    // shell window (leaking the search query / password into the taskbar
+    // search box). Bail out immediately instead of leaving a broken popup
+    // that the grace timer hides 1.3 s later.
+    if !(focused || overlay_has_foreground(&overlay)) {
+        #[cfg(windows)]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+            // SAFETY: GetForegroundWindow is a read-only query.
+            let fg = unsafe { GetForegroundWindow() };
+            let fg_pid = crate::win::window_pid(fg);
+            let fg_rid = crate::win::integrity::process_rid(fg_pid);
+            let self_rid = crate::win::integrity::current_rid();
+            tracing::warn!(
+                fg = fg.0 as usize,
+                fg_class = %crate::win::window_class(fg),
+                fg_title = %crate::win::window_title(fg),
+                fg_pid,
+                fg_rid,
+                self_rid,
+                "overlay cannot take the foreground; hiding it"
+            );
+        }
+        let _ = overlay.hide();
+        return Ok(());
+    }
 
     // 7. Notify the frontend.
     let _ = overlay.emit("overlay:opened", OpenedPayload { direction });
@@ -258,7 +290,7 @@ fn resolve_workarea(overlay: &tauri::WebviewWindow, cursor: Option<PhysicalCurso
 }
 
 /// Bring the overlay to the foreground so its search box receives the
-/// keyboard.
+/// keyboard; returns whether the overlay actually owns the foreground.
 ///
 /// A bare `SetForegroundWindow` is subject to the Windows foreground lock:
 /// the app usually does not own the foreground (the user is typing in
@@ -266,49 +298,117 @@ fn resolve_workarea(overlay: &tauri::WebviewWindow, cursor: Option<PhysicalCurso
 /// appears but stays unfocused — every keystroke meant for its search box
 /// leaks into the application the user was working in. Borrowing the
 /// foreground thread's allowance via `AttachThreadInput` is the standard
-/// workaround (KeePassXC, Bitwarden's `windows_focus.rs`).
+/// workaround (KeePassXC, Bitwarden's `windows_focus.rs`), but it only works
+/// across equal integrity levels and non-immersive foreground windows: a
+/// low-integrity/UWP shell surface (Windows 11 taskbar search) refuses the
+/// attach (`ERROR_ACCESS_DENIED`) and the switch. The caller must check the
+/// returned state instead of assuming focus was handed over.
 #[cfg(windows)]
-fn focus_overlay(overlay: &tauri::WebviewWindow) {
+fn focus_overlay(overlay: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::Foundation::GetLastError;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+        SwitchToThisWindow,
     };
 
     // Tauri links `windows` 0.61 while this crate links 0.62, so the
     // HWND wrappers are distinct types. The conversion lives in one place
     // (`crate::win`) so the version skew has a single owner.
     let Some(hwnd) = crate::win::hwnd_of(overlay) else {
-        return;
+        return false;
     };
+    let initial_fg = unsafe { GetForegroundWindow() };
+    let mut active = false;
+    let mut attempts = 0u32;
+    let mut focus_ok = false;
+    let mut borrowed = false;
+    let mut attach_ok = true;
+    let mut attach_err = 0i32;
+
     // SAFETY: plain Win32 window-state calls on an HWND we own;
-    // AttachThreadInput is paired with its matching detach.
+    // AttachThreadInput is paired with its matching detach on every path.
     unsafe {
-        let fg = GetForegroundWindow();
-        let fg_tid = GetWindowThreadProcessId(fg, None);
         let cur_tid = GetCurrentThreadId();
-        let borrowed = fg_tid != 0 && fg_tid != cur_tid;
-        if borrowed {
-            let _ = AttachThreadInput(cur_tid, fg_tid, true);
-        }
-        let ok = SetForegroundWindow(hwnd);
-        let _ = BringWindowToTop(hwnd);
-        let after = GetForegroundWindow();
-        tracing::info!(
-            focus_ok = ok.0 != 0,
-            borrowed,
-            fg_before = fg.0 as usize,
-            fg_after = after.0 as usize,
-            overlay = hwnd.0 as usize,
-            "overlay focus requested"
-        );
-        if borrowed {
-            let _ = AttachThreadInput(cur_tid, fg_tid, false);
+        for attempt in 0..3u32 {
+            attempts = attempt + 1;
+            let fg = GetForegroundWindow();
+            if fg == hwnd {
+                active = true;
+                break;
+            }
+            let fg_tid = GetWindowThreadProcessId(fg, None);
+            borrowed = fg_tid != 0 && fg_tid != cur_tid;
+            attach_ok = true;
+            attach_err = 0;
+            if borrowed {
+                attach_ok = AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+                if !attach_ok {
+                    attach_err = GetLastError().0 as i32;
+                }
+            }
+            focus_ok = SetForegroundWindow(hwnd).as_bool();
+            if !focus_ok {
+                // Last resort for windows the foreground lock ignores even
+                // with the attach (e.g. cross-integrity normal windows).
+                SwitchToThisWindow(hwnd, true);
+            }
+            let _ = BringWindowToTop(hwnd);
+            if borrowed && attach_ok {
+                let _ = AttachThreadInput(cur_tid, fg_tid, false);
+            }
+            // Activation is asynchronous — give the window manager a beat
+            // and check the real foreground instead of trusting the return.
+            std::thread::sleep(Duration::from_millis(25));
+            if GetForegroundWindow() == hwnd {
+                active = true;
+                break;
+            }
         }
     }
+
+    let after = unsafe { GetForegroundWindow() };
+    let fg_pid = crate::win::window_pid(after);
+    let fg_rid = crate::win::integrity::process_rid(fg_pid);
+    let self_rid = crate::win::integrity::current_rid();
+    tracing::info!(
+        focus_ok,
+        borrowed,
+        attach_ok,
+        attach_err,
+        attempts,
+        active,
+        fg_before = initial_fg.0 as usize,
+        fg_after = after.0 as usize,
+        fg_class = %crate::win::window_class(after),
+        fg_title = %crate::win::window_title(after),
+        fg_pid,
+        fg_rid,
+        self_rid,
+        overlay = hwnd.0 as usize,
+        "overlay focus requested"
+    );
+    active
+}
+
+/// Whether the overlay currently owns the system foreground.
+#[cfg(windows)]
+fn overlay_has_foreground(overlay: &tauri::WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    crate::win::hwnd_of(overlay)
+        .map(|h| unsafe { GetForegroundWindow() == h })
+        .unwrap_or(false)
 }
 
 #[cfg(not(windows))]
-fn focus_overlay(_overlay: &tauri::WebviewWindow) {}
+fn focus_overlay(_overlay: &tauri::WebviewWindow) -> bool {
+    true
+}
+
+#[cfg(not(windows))]
+fn overlay_has_foreground(_overlay: &tauri::WebviewWindow) -> bool {
+    true
+}
 
 /// Hide the overlay (reuses the window — does not destroy it).
 pub fn hide(app: &AppHandle) {

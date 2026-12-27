@@ -28,6 +28,12 @@ describe('overlayReducer', () => {
     expect(s).toBe('hidden');
   });
 
+  it('inject_failed returns to visible so the error stays on screen', () => {
+    expect(overlayReducer('injecting', { type: 'INJECT_FAILED' })).toBe('visible');
+    expect(overlayReducer('selecting', { type: 'INJECT_FAILED' })).toBe('visible');
+    expect(overlayReducer('hidden', { type: 'INJECT_FAILED' })).toBe('hidden');
+  });
+
   it('HIDE always resets to hidden', () => {
     (['visible', 'searching', 'selecting', 'injecting', 'summoning'] as const).forEach((state) => {
       expect(overlayReducer(state, { type: 'HIDE' })).toBe('hidden');
