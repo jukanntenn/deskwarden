@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-alpha.4] - 2026-12-27
+
+### Fixed
+
+- 更新检查修复：updater 端点指向正确的发布路径，「已是最新版本」不再
+  报错（修复前每次检查都失败）。
+
+### Added
+
+- 关于对话框：显示版本号、描述、技术栈，支持手动检查更新与跳转 GitHub。
+- 设置页新增「关于与更新」分区。
+
 ## [0.2.0-alpha.3] - 2026-12-27
 
 ### Fixed
@@ -32,7 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows 安装包（NSIS，当前用户安装，无需管理员权限）与应用内更新
   通道（updater）的初始版本。
 
-[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.3...HEAD
+[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.4...HEAD
+[0.2.0-alpha.4]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.3...v0.2.0-alpha.4
 [0.2.0-alpha.3]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.2...v0.2.0-alpha.3
 [0.2.0-alpha.2]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.1...v0.2.0-alpha.2
 [0.2.0-alpha.1]: https://github.com/SAARTowb/deskwarden/commits/v0.2.0-alpha.1
