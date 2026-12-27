@@ -116,6 +116,7 @@ export function OverlayApp() {
       injectionInFlight.current = true;
       dispatch({ type: 'SELECT' });
       dispatch({ type: 'INJECT_START' });
+      let injected = false;
       try {
         // The Rust side hides the overlay just before injecting (so the
         // foreground returns to the target input), resolves the action's
@@ -123,9 +124,11 @@ export function OverlayApp() {
         // lets the progress bar render and any error toast stay on screen —
         // the backend owns the hide/inject ordering (spec 06 §3.4).
         await autofillInject(item.id, action);
+        injected = true;
       } catch (e) {
         handleError(e);
-      } finally {
+      }
+      if (injected) {
         try {
           await overlayHide();
         } finally {
@@ -133,6 +136,14 @@ export function OverlayApp() {
           dispatch({ type: 'INJECT_DONE' });
           dispatch({ type: 'HIDE' });
         }
+      } else {
+        // A failed fill (e.g. UIPI-blocked elevated target) leaves the
+        // overlay on screen so the error toast with its remediation
+        // suggestion stays readable and the user can retry or press Esc.
+        // Hiding it here used to swallow the error entirely: the secret was
+        // never typed and the user saw the popup vanish as if it succeeded.
+        injectionInFlight.current = false;
+        dispatch({ type: 'INJECT_FAILED' });
       }
     },
     [dispatch, handleError]
