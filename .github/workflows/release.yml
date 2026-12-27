@@ -118,7 +118,6 @@ jobs:
             echo "**Full Changelog**: ${compare}"
           } > notes.md
           {
-            echo "body"
             echo "body<<NOTES_EOF"
             cat notes.md
             echo "NOTES_EOF"
