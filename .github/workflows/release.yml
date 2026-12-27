@@ -101,11 +101,13 @@ jobs:
         run: |
           set -euo pipefail
           current="${GITHUB_REF_NAME}"
-          # actions/checkout fetches the tag ref only (--no-tags --depth=1),
-          # so the previous tags are not in the clone yet. Fetch them (and
-          # the commits they point to) before picking the compare base.
-          git fetch --tags --force origin >/dev/null 2>&1 || true
-          prev=$(git tag --merged HEAD --sort=-creatordate | grep -vx "$current" | head -n1 || true)
+          # actions/checkout fetches the tag ref only (--no-tags --depth=1), so
+          # neither the previous tags nor their commits are in the clone yet:
+          # --merged ancestry walks stop at the shallow boundary, and plain
+          # tag listing comes back empty. Unshallow (small repo) so the
+          # compare base and the log range resolve.
+          git fetch --unshallow --tags --force origin >/dev/null 2>&1 || true
+          prev=$(git tag --sort=-creatordate | grep -vx "$current" | head -n1 || true)
           if [ -n "$prev" ]; then
             range="${prev}..${current}"
             compare="https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${current}"
