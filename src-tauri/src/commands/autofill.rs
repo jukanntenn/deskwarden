@@ -15,6 +15,9 @@ pub async fn autofill_inject(
     item_id: String,
     action: AutofillAction,
 ) -> AppResult<()> {
-    let bw = resolve_bw_path(&app)?;
-    inject_action(&app, &bw, &item_id, action).await
+    crate::telemetry::run_command("autofill_inject", async {
+        let bw = resolve_bw_path(&app)?;
+        inject_action(&app, &bw, &item_id, action).await
+    })
+    .await
 }

@@ -123,27 +123,54 @@ pub async fn refresh(bw: &PathBuf) -> AppResult<Vec<CipherSummary>> {
         .lock()
         .await;
 
+    let started = std::time::Instant::now();
+
     // Another task may have refreshed while we waited for the lock.
     if is_fresh() {
         if let Some(items) = get()? {
+            tracing::info!(
+                event = "cache.hit",
+                count = items.len(),
+                "vault cache is fresh; no bw spawn needed"
+            );
             return Ok(items);
         }
     }
+    tracing::info!(event = "cache.refresh.start", "refreshing vault cache");
 
     // `bw list items` reads the CLI's LOCAL store — it does not talk to the
     // server. Without the sync the cache would silently drift away from the
     // server (verified with two CLI profiles on one account).
+    let sync_started = std::time::Instant::now();
+    let mut sync_failed = false;
     if let Err(e) = super::cli::sync(bw).await {
         // A failed sync is not fatal: the local store may still hold a
         // usable (if slightly older) vault.
-        tracing::warn!(error = %e, "vault refresh sync failed; using local vault data");
+        sync_failed = true;
+        tracing::warn!(
+            event = "cache.sync_failed",
+            error_code = e.error_code(),
+            duration_ms = sync_started.elapsed().as_millis() as u64,
+            "vault refresh sync failed; using local vault data"
+        );
     }
+    let sync_ms = sync_started.elapsed().as_millis() as u64;
 
+    let list_started = std::time::Instant::now();
     let items = super::cli::list_items(bw).await?;
+    let list_ms = list_started.elapsed().as_millis() as u64;
     let summaries: Vec<CipherSummary> = items.into_iter().map(|c| c.into_summary()).collect();
     let count = summaries.len();
     set(summaries.clone());
-    tracing::info!(count, "vault cache refreshed");
+    tracing::info!(
+        event = "cache.refresh.done",
+        count,
+        duration_ms = started.elapsed().as_millis() as u64,
+        sync_ms,
+        list_ms,
+        sync_failed,
+        "vault cache refreshed"
+    );
     Ok(summaries)
 }
 

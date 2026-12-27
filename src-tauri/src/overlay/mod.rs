@@ -28,7 +28,7 @@ use crate::autofill::saved_hwnd;
 use crate::error::{AppError, AppResult};
 use crate::vault::session;
 
-use position::{compute_popup_position, Direction, PhysicalCursor, PopupSize, WorkArea};
+use position::{compute_popup_position_detailed, Direction, PhysicalCursor, PopupSize, WorkArea};
 
 /// The Tauri window label for the overlay.
 pub const OVERLAY_LABEL: &str = "overlay";
@@ -149,6 +149,11 @@ fn overlay_size(app: &AppHandle) -> PopupSize {
 pub fn summon(app: &AppHandle) -> AppResult<()> {
     // 1. Unlock gate (in-process session check — no bw spawn).
     if !session::is_set() {
+        tracing::info!(
+            event = "overlay.summon.blocked",
+            reason = "no_session",
+            "overlay summon ignored: the vault is locked"
+        );
         if let Some(main) = app.get_webview_window(MAIN_LABEL) {
             let _ = main.show();
             let _ = main.set_focus();
@@ -169,17 +174,24 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     //    GetGUIThreadInfo → mouse cursor. The cascade's mouse fallback always
     //    succeeds, so `cursor` is only `None` on a non-Windows build.
     let caret_started = std::time::Instant::now();
-    let cursor = caret::resolve_caret();
+    let anchor = caret::resolve_caret_with_source();
     let caret_ms = caret_started.elapsed().as_millis() as u64;
-    let workarea = resolve_workarea(&overlay, cursor);
-    let cursor = cursor.unwrap_or(PhysicalCursor {
-        x: workarea.left + (workarea.right - workarea.left) / 2,
-        y: workarea.top + (workarea.bottom - workarea.top) / 2,
-    });
+    let workarea = resolve_workarea(&overlay, anchor.map(|(cursor, _)| cursor));
+    let (cursor, anchor_source) = match anchor {
+        Some((cursor, source)) => (cursor, source),
+        None => (
+            PhysicalCursor {
+                x: workarea.left + (workarea.right - workarea.left) / 2,
+                y: workarea.top + (workarea.bottom - workarea.top) / 2,
+            },
+            caret::AnchorSource::Center,
+        ),
+    };
 
     // 5. Compute popup position.
     let popup = overlay_size(app);
-    let (pos, direction) = compute_popup_position(cursor, workarea, popup, DEFAULT_PADDING);
+    let placement = compute_popup_position_detailed(cursor, workarea, popup, DEFAULT_PADDING);
+    let (pos, direction) = (placement.pos, placement.direction);
 
     // 6. Apply geometry + show.
     overlay.set_size(PhysicalSize::new(popup.width, popup.height))?;
@@ -204,8 +216,20 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     // the popup must appear within 100 ms. `caret_ms` isolates the UIA
     // cascade, the rest is geometry + show.
     tracing::info!(
+        event = "overlay.summon",
         duration_ms = started.elapsed().as_millis() as u64,
         caret_ms,
+        anchor_source = anchor_source.as_str(),
+        direction = ?direction,
+        flipped = placement.flipped,
+        shifted_x = placement.shifted_x,
+        shifted_y = placement.shifted_y,
+        popup_x = placement.pos.x,
+        popup_y = placement.pos.y,
+        work_area = format!(
+            "{},{},{},{}",
+            workarea.left, workarea.top, workarea.right, workarea.bottom
+        ),
         "overlay summoned"
     );
     Ok(())
@@ -290,6 +314,7 @@ fn focus_overlay(_overlay: &tauri::WebviewWindow) {}
 pub fn hide(app: &AppHandle) {
     if let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) {
         let _ = overlay.hide();
+        tracing::debug!(event = "overlay.hide", "overlay hidden");
     }
 }
 
