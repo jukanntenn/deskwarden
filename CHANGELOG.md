@@ -15,13 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- 更新检查修复：updater 端点指向正确的发布路径，「已是最新版本」不再
-  报错（修复前每次检查都失败）。
+- Update check fix: the updater endpoint now points to the correct release
+  path, and "up to date" no longer surfaces as an error (previously every
+  check failed).
 
 ### Added
 
-- 关于对话框：显示版本号、描述、技术栈，支持手动检查更新与跳转 GitHub。
-- 设置页新增「关于与更新」分区。
+- About dialog: shows version, description, tech stack, with manual
+  update check and GitHub entry points.
+- Settings page gains an "About & Updates" section.
 
 ## [0.2.0-alpha.3] - 2026-12-27
 
