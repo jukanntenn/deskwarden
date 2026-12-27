@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-alpha.5] - 2026-12-27
+
+### Fixed
+
+- Autofill now verifies foreground window ownership before injecting,
+  gating UIPI-blocked injection attempts. Prevents credential leakage
+  into windows owned by other processes.
+
 ## [0.2.0-alpha.4] - 2026-12-27
 
 ### Fixed
@@ -46,7 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows 安装包（NSIS，当前用户安装，无需管理员权限）与应用内更新
   通道（updater）的初始版本。
 
-[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.4...HEAD
+[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.5...HEAD
+[0.2.0-alpha.5]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.4...v0.2.0-alpha.5
 [0.2.0-alpha.4]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.3...v0.2.0-alpha.4
 [0.2.0-alpha.3]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.2...v0.2.0-alpha.3
 [0.2.0-alpha.2]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.1...v0.2.0-alpha.2
