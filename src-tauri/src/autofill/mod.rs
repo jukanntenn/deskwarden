@@ -15,6 +15,7 @@
 pub mod injector;
 pub mod sequence;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::time::sleep;
@@ -26,6 +27,23 @@ use crate::secrets::zero::Zeroizing;
 use crate::vault::cli;
 
 pub use sequence::AutofillAction;
+
+/// Process-wide single-flight latch for autofill. There is only one
+/// `saved_hwnd` target and one foreground keyboard queue, so two overlapping
+/// fills cannot be honoured independently: each would resolve a secret, hide
+/// the overlay, restore focus and type, making the target receive the secret
+/// twice (e.g. `pw` + `pw` in a password prompt → wrong password). Duplicate
+/// triggers (double-click, click + Enter, key repeat while the slow `bw get`
+/// is running) are ignored instead of queued.
+static INJECT_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct InFlightGuard;
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        INJECT_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
 
 /// Restore focus to the window captured at summon time before injecting —
 /// the foreground window then is the window whose input field the user is
@@ -141,6 +159,15 @@ pub async fn inject_action(
     item_id: &str,
     action: AutofillAction,
 ) -> AppResult<()> {
+    if INJECT_IN_FLIGHT
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        tracing::warn!("autofill already in flight; ignoring duplicate trigger");
+        return Ok(());
+    }
+    let _in_flight = InFlightGuard;
+
     let start = std::time::Instant::now();
     crate::telemetry::metrics::incr_autofill_total();
     let outcome = inject_action_inner(app, bw, item_id, action).await;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listen } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +24,11 @@ export function OverlayApp() {
   // Bumped on every summon so the search input can re-take focus (the
   // overlay window is reused, so the input loses focus while hidden).
   const [focusSignal, setFocusSignal] = useState(0);
+  // Synchronous single-flight latch for a fill. `machineState` only reflects
+  // the dispatch after React re-renders, so two triggers arriving in the same
+  // frame (double-click, click + Enter, key repeat) could otherwise both pass
+  // the state check and inject the secret twice into the target.
+  const injectionInFlight = useRef(false);
 
   // Vault items: cached on the Rust side, served instantly on cache hit.
   const {
@@ -103,6 +108,12 @@ export function OverlayApp() {
 
   const handleSelect = useCallback(
     async (item: CipherSummary, action: AutofillAction = 'password') => {
+      // One fill at a time: a second trigger while `bw get` is still running
+      // must be ignored, not queued — two concurrent fills would each hide
+      // the overlay, restore focus and type the password, so the target input
+      // receives the secret twice in a row (wrong password / duplicated text).
+      if (injectionInFlight.current) return;
+      injectionInFlight.current = true;
       dispatch({ type: 'SELECT' });
       dispatch({ type: 'INJECT_START' });
       try {
@@ -115,16 +126,33 @@ export function OverlayApp() {
       } catch (e) {
         handleError(e);
       } finally {
-        await overlayHide();
-        dispatch({ type: 'INJECT_DONE' });
-        dispatch({ type: 'HIDE' });
+        try {
+          await overlayHide();
+        } finally {
+          injectionInFlight.current = false;
+          dispatch({ type: 'INJECT_DONE' });
+          dispatch({ type: 'HIDE' });
+        }
       }
     },
     [dispatch, handleError]
   );
 
+  const handleEscape = useCallback(() => {
+    // Keep the overlay (and the in-flight progress) alive until the fill
+    // finishes so the user cannot start interacting with the target while the
+    // secret is still queued for injection.
+    if (injectionInFlight.current) return;
+    void overlayHide();
+  }, []);
+
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // Keys belonging to an IME composition (e.g. Enter committing a
+      // Chinese candidate) must not trigger a fill, and no trigger key may
+      // start a second fill while one is already in flight.
+      if (e.isComposing || e.key === 'Process') return;
+      if (injectionInFlight.current) return;
       // Guard against an empty list (vault still loading, nothing matches the
       // query, or genuinely empty): the selection would point at a cipher
       // that is not on screen.
@@ -163,7 +191,7 @@ export function OverlayApp() {
         <SearchBox
           value={query}
           onChange={setQuery}
-          onEscape={overlayHide}
+          onEscape={handleEscape}
           focusSignal={focusSignal}
         />
         <ItemList
