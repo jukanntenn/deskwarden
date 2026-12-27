@@ -129,7 +129,14 @@ jobs:
           {
             echo "## What's Changed"
             if [ -n "$range" ]; then
-              git log --oneline --no-merges "$range" | sed 's/^/* /'
+              # The clone can be shallow (checkout's depth-1 tag fetch),
+              # so git log may fail; never let that kill the step — fall
+              # back to the compare API for the subjects.
+              commits=$(git log --oneline --no-merges "$range" 2>/dev/null | sed 's/^/* /' || true)
+              if [ -z "$commits" ]; then
+                commits=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${prev}...${current}" --jq '.commits[] | "/* " + (.commit.message | split("\n")[0])' 2>/dev/null || true)
+              fi
+              echo "$commits"
             fi
             echo
             echo "**Full Changelog**: ${compare}"
