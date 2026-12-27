@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { Info, RefreshCw } from 'lucide-react';
 
 import { settingsGet, settingsUpdate } from '../lib/settings';
 import { useErrorHandler } from '../lib/errors/useErrorHandler';
 import type { Settings } from '../lib/types';
 import { SelectField as Select } from '../components/ui/select';
 import { Input } from '../components/ui/input';
+import { Button } from '../components/ui/button';
+import { AboutDialog } from '../components/AboutDialog';
+import { ManualUpdateDialog } from '../components/ManualUpdateDialog';
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const { handleError } = useErrorHandler();
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
 
   useEffect(() => {
     settingsGet().then(setSettings).catch(handleError);
@@ -108,6 +114,25 @@ export function SettingsPage() {
           onValueChange={(v) => patch({ auto_lock: v as Settings['auto_lock'] })}
         />
       </label>
+
+      <div className="mt-4 flex flex-col gap-3 border-t border-[var(--color-border)] pt-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <Info className="h-4 w-4 text-[var(--color-muted-foreground)]" />
+            {t('settings:aboutSection')}
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setUpdateOpen(true)}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('settings:update.check')}
+          </Button>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setAboutOpen(true)}>
+          {t('settings:about.title')}
+        </Button>
+      </div>
+
+      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+      <ManualUpdateDialog open={updateOpen} onOpenChange={setUpdateOpen} />
     </div>
   );
 }

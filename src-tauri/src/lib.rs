@@ -149,6 +149,7 @@ pub fn run() {
             commands::updater::updater_check,
             commands::updater::updater_install,
             commands::updater::updater_relaunch,
+            commands::updater::app_version,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -95,3 +95,8 @@ export async function updaterInstall(): Promise<void> {
 export async function updaterRelaunch(): Promise<void> {
   return invoke('updater_relaunch');
 }
+
+/** Get the app version (used by About dialog). */
+export async function getAppVersion(): Promise<string> {
+  return invoke<string>('app_version');
+}
