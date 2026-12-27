@@ -15,6 +15,7 @@
 pub mod injector;
 pub mod sequence;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::time::sleep;
@@ -26,6 +27,23 @@ use crate::secrets::zero::Zeroizing;
 use crate::vault::cli;
 
 pub use sequence::AutofillAction;
+
+/// Process-wide single-flight latch for autofill. There is only one
+/// `saved_hwnd` target and one foreground keyboard queue, so two overlapping
+/// fills cannot be honoured independently: each would resolve a secret, hide
+/// the overlay, restore focus and type, making the target receive the secret
+/// twice (e.g. `pw` + `pw` in a password prompt → wrong password). Duplicate
+/// triggers (double-click, click + Enter, key repeat while the slow `bw get`
+/// is running) are ignored instead of queued.
+static INJECT_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct InFlightGuard;
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        INJECT_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
 
 /// Restore focus to the window captured at summon time before injecting —
 /// the foreground window then is the window whose input field the user is
@@ -141,6 +159,15 @@ pub async fn inject_action(
     item_id: &str,
     action: AutofillAction,
 ) -> AppResult<()> {
+    if INJECT_IN_FLIGHT
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        tracing::warn!("autofill already in flight; ignoring duplicate trigger");
+        return Ok(());
+    }
+    let _in_flight = InFlightGuard;
+
     let start = std::time::Instant::now();
     crate::telemetry::metrics::incr_autofill_total();
     let outcome = inject_action_inner(app, bw, item_id, action).await;
@@ -149,12 +176,22 @@ pub async fn inject_action(
     // Log the outcome (never the secret itself): without this the success
     // path was silent, which made "did the fill land?" undiagnosable.
     match &outcome {
-        Ok(()) => tracing::info!(action = ?action, duration_ms, "autofill injected"),
+        Ok(()) => tracing::info!(
+            event = "autofill.finish",
+            action = ?action,
+            item_id = %item_id,
+            duration_ms,
+            outcome = "ok",
+            "autofill injected"
+        ),
         Err(e) => {
             tracing::warn!(
-                error = %e.error_code(),
+                event = "autofill.finish",
+                error_code = e.error_code(),
                 action = ?action,
+                item_id = %item_id,
                 duration_ms,
+                outcome = "error",
                 "autofill failed"
             );
             crate::telemetry::metrics::incr_autofill_failed();
@@ -184,7 +221,12 @@ async fn inject_action_inner(
             Ok(u) => Some(u),
             Err(AppError::AutofillNoUsername { .. }) => None,
             Err(e) => {
-                tracing::warn!(error = %e.error_code(), "get_username failed");
+                tracing::warn!(
+                    event = "autofill.resolve_username",
+                    error_code = e.error_code(),
+                    item_id = %item_id,
+                    "get_username failed"
+                );
                 return Err(e);
             }
         }
@@ -197,7 +239,12 @@ async fn inject_action_inner(
             Ok(p) => Some(p),
             Err(AppError::AutofillNoPassword { .. }) => None,
             Err(e) => {
-                tracing::warn!(error = %e.error_code(), "get_password failed");
+                tracing::warn!(
+                    event = "autofill.resolve_password",
+                    error_code = e.error_code(),
+                    item_id = %item_id,
+                    "get_password failed"
+                );
                 return Err(e);
             }
         }
@@ -206,7 +253,16 @@ async fn inject_action_inner(
     };
 
     let fetch_ms = fetch_started.elapsed().as_millis() as u64;
-    tracing::info!(duration_ms = fetch_ms, action = ?action, "bw secret resolved");
+    // Only the *presence* of each field is logged -- never its value.
+    tracing::info!(
+        event = "autofill.resolve",
+        duration_ms = fetch_ms,
+        action = ?action,
+        item_id = %item_id,
+        has_username = username.is_some(),
+        has_pw = password.is_some(),
+        "bw secret resolved"
+    );
 
     // Build the keystroke string. The `\t` between username and password is
     // handled by the injector as a real Tab.
@@ -251,11 +307,28 @@ async fn inject_action_inner(
     restore_focus().await?;
 
     let inject_started = std::time::Instant::now();
+    // The keystroke count, not the keystrokes: a length is enough to tell
+    // "nothing was typed" from "a short value was typed", and a length
+    // cannot leak the secret.
+    let keystrokes = sequence.chars().count();
     let result = injector::type_text(&sequence);
     let inject_ms = inject_started.elapsed().as_millis() as u64;
-    tracing::info!(duration_ms = inject_ms, action = ?action, "secret typed");
+    tracing::info!(
+        event = "autofill.inject",
+        duration_ms = inject_ms,
+        action = ?action,
+        item_id = %item_id,
+        keystrokes,
+        "secret typed"
+    );
     if let Err(ref e) = result {
-        tracing::warn!(error = %e.error_code(), "SendInput injection failed");
+        tracing::warn!(
+            event = "autofill.inject",
+            error_code = e.error_code(),
+            action = ?action,
+            item_id = %item_id,
+            "SendInput injection failed"
+        );
     }
     // Wipe the local sequence buffer (may contain the password).
     zeroize::Zeroize::zeroize(&mut sequence);

@@ -44,25 +44,28 @@ fn is_no_update(error: &tauri_plugin_updater::Error) -> bool {
 /// Returns `Err` only for genuine failures (network, signature).
 #[tauri::command]
 pub async fn updater_check(app: tauri::AppHandle) -> AppResult<Option<UpdateInfo>> {
-    use tauri_plugin_updater::UpdaterExt;
-    let updater = app.updater().map_err(|_| AppError::Internal)?;
-    match updater.check().await {
-        Ok(Some(update)) => Ok(Some(UpdateInfo {
-            version: update.version.clone(),
-            current_version: update.current_version.clone(),
-            body: update.body.clone().unwrap_or_default(),
-            date: update.date.map(|d| d.to_string()),
-        })),
-        Ok(None) => Ok(None),
-        Err(error) if is_no_update(&error) => {
-            tracing::info!(error = %error, "No update: the release feed offers nothing for this build");
-            Ok(None)
+    crate::telemetry::run_command("updater_check", async {
+        use tauri_plugin_updater::UpdaterExt;
+        let updater = app.updater().map_err(|_| AppError::Internal)?;
+        match updater.check().await {
+            Ok(Some(update)) => Ok(Some(UpdateInfo {
+                version: update.version.clone(),
+                current_version: update.current_version.clone(),
+                body: update.body.clone().unwrap_or_default(),
+                date: update.date.map(|d| d.to_string()),
+            })),
+            Ok(None) => Ok(None),
+            Err(error) if is_no_update(&error) => {
+                tracing::info!(error = %error, "No update: the release feed offers nothing for this build");
+                Ok(None)
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "Update check failed");
+                Err(AppError::Internal)
+            }
         }
-        Err(error) => {
-            tracing::warn!(error = %error, "Update check failed");
-            Err(AppError::Internal)
-        }
-    }
+    })
+    .await
 }
 
 /// Download and install the available update, then relaunch.
@@ -75,38 +78,50 @@ pub async fn updater_install(
     version: String,
     on_progress: tauri::ipc::Channel<Option<u32>>,
 ) -> AppResult<()> {
-    use tauri_plugin_updater::UpdaterExt;
-    let updater = app.updater().map_err(|_| AppError::Internal)?;
-    let update = updater
-        .check()
-        .await
-        .map_err(|_| AppError::Internal)?
-        .ok_or(AppError::Internal)?;
+    crate::telemetry::run_command("updater_install", async {
+        use tauri_plugin_updater::UpdaterExt;
+        let updater = app.updater().map_err(|_| AppError::Internal)?;
+        let update = updater
+            .check()
+            .await
+            .map_err(|_| AppError::Internal)?
+            .ok_or(AppError::Internal)?;
 
-    if update.version != version {
-        return Err(AppError::Internal);
-    }
+        if update.version != version {
+            return Err(AppError::Internal);
+        }
 
-    let mut downloaded: u64 = 0;
-    update
-        .download_and_install(
-            |chunk, total| {
-                downloaded += chunk as u64;
-                let percent = total
-                    .filter(|total| *total > 0)
-                    .map(|total| (downloaded * 100 / total) as u32);
-                let _ = on_progress.send(percent);
-            },
-            || {},
-        )
-        .await
-        .map_err(|_| AppError::Internal)?;
-    Ok(())
+        let mut downloaded: u64 = 0;
+        update
+            .download_and_install(
+                |chunk, total| {
+                    downloaded += chunk as u64;
+                    let percent = total
+                        .filter(|total| *total > 0)
+                        .map(|total| (downloaded * 100 / total) as u32);
+                    let _ = on_progress.send(percent);
+                },
+                || {},
+            )
+            .await
+            .map_err(|_| AppError::Internal)?;
+        Ok(())
+    })
+    .await
 }
 
 /// Restart the app after an update install.
 #[tauri::command]
 pub async fn updater_relaunch(app: tauri::AppHandle) -> AppResult<()> {
+    // The relaunch never returns, so it cannot be wrapped in the usual
+    // command runner; log the terminal event instead.
+    tracing::info!(
+        event = "cmd.finish",
+        command = "updater_relaunch",
+        outcome = "ok",
+        "relaunch requested"
+    );
+    // `restart()` diverges (-> !), coercing to AppResult<()>.
     app.restart()
 }
 

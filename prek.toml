@@ -28,7 +28,10 @@ hooks = [
   { id = "check-json", groups = ["check"], stages = ["pre-commit"] },
   { id = "check-toml", groups = ["check"], stages = ["pre-commit"] },
   { id = "check-merge-conflict", groups = ["check"], stages = ["pre-commit"] },
-  { id = "check-added-large-files", groups = ["check"], stages = ["pre-commit"] },
+  # 1 MB ceiling: the official Tauri icon set ships a ~994 KB icon.icns
+  # (macOS asset of the generated bundle icon set) — a legitimate platform
+  # asset, while anything substantially larger is still rejected.
+  { id = "check-added-large-files", args = ["--maxkb=1024"], groups = ["check"], stages = ["pre-commit"] },
   { id = "detect-private-key", groups = ["check"], stages = ["pre-commit"] },
 ]
 

@@ -22,12 +22,14 @@
 
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
 use crate::error::{AppError, AppResult, TwoFactorProvider};
 use crate::secrets::zero::Zeroizing;
+use crate::telemetry::redact::sanitize_text;
 use crate::vault::session;
 
 use super::models::{CipherResponse, VaultState, VaultStatus};
@@ -130,6 +132,21 @@ struct BwResponse {
 /// 4. `Program Files (x86)\Bitwarden CLI\`
 /// 5. `PATH`
 pub fn find_bw_program() -> AppResult<PathBuf> {
+    let found = find_bw_program_inner();
+    match &found {
+        Ok(p) => tracing::debug!(event = "bw.located", path = %p.display(), "bw.exe located"),
+        Err(e) => tracing::warn!(
+            event = "bw.locate_failed",
+            error_code = e.error_code(),
+            "bw.exe could not be located"
+        ),
+    }
+    found
+}
+
+/// The actual lookup, split out so find_bw_program can log the outcome
+/// without repeating the log call on every return path.
+fn find_bw_program_inner() -> AppResult<PathBuf> {
     let mut searched: Vec<String> = Vec::new();
 
     // 1. Explicit override.
@@ -316,32 +333,154 @@ pub fn bw_command_with_password(bw: &PathBuf, password: &Zeroizing<String>) -> A
 /// Failures are classified by the stable `errorCode` first, with a sanitized
 /// `message` substring match as a fallback for codes we have not enumerated.
 /// The raw message is never copied into [`AppError`] context fields.
-async fn run_bw_envelope(mut cmd: Command) -> AppResult<BwResponse> {
+async fn run_bw_envelope(mut cmd: Command, label: &'static str) -> AppResult<BwResponse> {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let output = cmd.output().await.map_err(|_| AppError::VaultCliError)?;
+    let started = Instant::now();
+    let output = cmd.output().await.map_err(|e| {
+        tracing::error!(
+            event = "bw.spawn_failed",
+            cmd = label,
+            error = %e,
+            "bw process could not be started"
+        );
+        AppError::VaultCliError
+    })?;
+    let duration_ms = started.elapsed().as_millis() as u64;
+    let exit_code = output.status.code().unwrap_or(-1);
+    let stdout_bytes = output.stdout.len();
+    let stderr_bytes = output.stderr.len();
 
     // Try to parse stdout as the --response envelope. If it isn't valid JSON
-    // (older bw, or a crash), fall back to VaultCliError.
-    serde_json::from_slice(&output.stdout).map_err(|_| AppError::VaultCliError)
+    // (older bw, a crash, or an npm shim that could not find node) fall back
+    // to VaultCliError -- but log what actually came back, because that raw
+    // output is the only clue to the root cause.
+    match serde_json::from_slice::<BwResponse>(&output.stdout) {
+        Ok(parsed) => {
+            if parsed.success {
+                tracing::info!(
+                    event = "bw.command",
+                    cmd = label,
+                    duration_ms,
+                    exit_code,
+                    stdout_bytes,
+                    stderr_bytes,
+                    key_present = crate::vault::session::is_set(),
+                    "bw command finished"
+                );
+            } else {
+                // The failure reason lives in the envelope's free-text
+                // message field. It is never logged verbatim (it can echo the
+                // account address); it is classified into a stable kind and
+                // the scrubbed text is kept as a hint.
+                tracing::warn!(
+                    event = "bw.command",
+                    cmd = label,
+                    duration_ms,
+                    exit_code,
+                    stdout_bytes,
+                    stderr_bytes,
+                    key_present = crate::vault::session::is_set(),
+                    message_kind = message_kind(parsed.message.as_deref()),
+                    message = %sanitize_text(parsed.message.as_deref().unwrap_or_default()),
+                    stderr_tail = %sanitize_text(&String::from_utf8_lossy(&output.stderr)),
+                    "bw command failed"
+                );
+            }
+            Ok(parsed)
+        }
+        Err(e) => {
+            tracing::warn!(
+                event = "bw.command",
+                cmd = label,
+                duration_ms,
+                exit_code,
+                stdout_bytes,
+                stderr_bytes,
+                message_kind = "unparsable_response",
+                parse_error = %e,
+                stdout_tail = %sanitize_text(&String::from_utf8_lossy(&output.stdout)),
+                stderr_tail = %sanitize_text(&String::from_utf8_lossy(&output.stderr)),
+                "bw response could not be parsed"
+            );
+            Err(AppError::VaultCliError)
+        }
+    }
 }
 
 /// Run a command and classify a `success:false` envelope into an error.
-async fn run_bw(cmd: Command) -> AppResult<BwResponse> {
-    let parsed = run_bw_envelope(cmd).await?;
+async fn run_bw(cmd: Command, label: &'static str) -> AppResult<BwResponse> {
+    let parsed = run_bw_envelope(cmd, label).await?;
 
     if parsed.success {
         return Ok(parsed);
     }
 
     let err = classify_failure(parsed.error_code, parsed.message);
-    if matches!(err, AppError::VaultCliError) {
-        // Unknown envelope → log a hint (never the raw message, which may
-        // carry server-side details) so new CLI/server messages stay visible.
-        tracing::warn!(hint = "unclassified bw failure", "vault command failed");
-    }
+    tracing::debug!(
+        event = "bw.failure",
+        cmd = label,
+        error_code = err.error_code(),
+        "bw failure classified"
+    );
     Err(err)
+}
+
+/// Stable, non-sensitive labels for the CLI's failure messages.
+///
+/// The CLI reports why a command failed in a free-text message field
+/// ("Vault is locked.", "Invalid TOTP code! ..."). That message is never
+/// logged verbatim -- it can echo the account address or the server's own
+/// copy -- so every message is first mapped to one of these labels. The
+/// labels are stable across CLI versions, so they can be grepped and
+/// counted, and the AppError mapping is derived from the same function, so
+/// the label in the log and the error the user sees can never drift apart.
+pub(crate) const KIND_TWO_FACTOR_REQUIRED: &str = "two_factor_required";
+pub(crate) const KIND_TWO_FACTOR_INVALID: &str = "two_factor_invalid";
+pub(crate) const KIND_TWO_FACTOR_PROVIDER_UNAVAILABLE: &str = "two_factor_provider_unavailable";
+pub(crate) const KIND_BAD_CREDENTIALS: &str = "bad_credentials";
+pub(crate) const KIND_NOT_LOGGED_IN: &str = "not_logged_in";
+pub(crate) const KIND_VAULT_LOCKED: &str = "vault_locked";
+pub(crate) const KIND_ALREADY_LOGGED_IN: &str = "already_logged_in";
+pub(crate) const KIND_UNKNOWN: &str = "unknown";
+pub(crate) const KIND_NO_MESSAGE: &str = "no_message";
+
+/// Classify a CLI failure message into a stable kind.
+pub(crate) fn message_kind(message: Option<&str>) -> &'static str {
+    let Some(raw) = message else {
+        return KIND_NO_MESSAGE;
+    };
+    let msg = raw.trim().to_lowercase();
+    match msg.as_str() {
+        "code is required." => KIND_TWO_FACTOR_REQUIRED,
+        "login failed. no provider selected." => KIND_TWO_FACTOR_REQUIRED,
+        "login failed." => KIND_TWO_FACTOR_INVALID,
+        "invalid two factor provider" => KIND_TWO_FACTOR_PROVIDER_UNAVAILABLE,
+        _ => {
+            // A rejected two-step code. The wording comes from the server, so
+            // every provider's phrasing is listed (live-probed 2026-12-26
+            // against Vaultwarden).
+            if msg.starts_with("invalid totp code")
+                || msg.starts_with("token is invalid")
+                || msg.starts_with("token has expired")
+                || msg.starts_with("no token available")
+                || msg.starts_with("two-step token is invalid")
+            {
+                KIND_TWO_FACTOR_INVALID
+            } else if msg.contains("username or password") {
+                KIND_BAD_CREDENTIALS
+            } else if msg.contains("not logged in") {
+                KIND_NOT_LOGGED_IN
+            } else if msg.contains("locked") {
+                KIND_VAULT_LOCKED
+            } else if msg.contains("already logged in") {
+                KIND_ALREADY_LOGGED_IN
+            } else {
+                KIND_UNKNOWN
+            }
+        }
+    }
 }
 
 /// Classify a failed `bw` envelope into [`AppError`].
@@ -373,51 +512,21 @@ fn classify_failure(error_code: Option<i32>, message: Option<String>) -> AppErro
         };
     }
 
-    let msg = message.unwrap_or_default().trim().to_lowercase();
-    match msg.as_str() {
-        "code is required." => {
-            return AppError::VaultTwoFactorRequired {
-                providers: vec![TwoFactorProvider {
-                    method: 0,
-                    name: "Authenticator".into(),
-                }],
-            };
-        }
-        "login failed. no provider selected." => {
-            return AppError::VaultTwoFactorRequired {
-                providers: vec![TwoFactorProvider {
-                    method: 0,
-                    name: "Authenticator".into(),
-                }],
-            };
-        }
-        "login failed." => return AppError::VaultTwoFactorInvalid,
-        _ => {}
+    // The kind drives the mapping, so the label written to the log and the
+    // error surfaced to the frontend always agree.
+    match message_kind(message.as_deref()) {
+        KIND_TWO_FACTOR_REQUIRED => AppError::VaultTwoFactorRequired {
+            providers: vec![TwoFactorProvider {
+                method: 0,
+                name: "Authenticator".into(),
+            }],
+        },
+        KIND_TWO_FACTOR_INVALID => AppError::VaultTwoFactorInvalid,
+        KIND_BAD_CREDENTIALS => AppError::VaultAuthFailed,
+        KIND_NOT_LOGGED_IN => AppError::VaultSessionInvalid,
+        KIND_VAULT_LOCKED => AppError::VaultLocked,
+        _ => AppError::VaultCliError,
     }
-    // A rejected two-step code. The wording comes from the server, so every
-    // provider's phrasing is listed (live-probed 2026-12-26 against
-    // Vaultwarden):
-    //   * Authenticator/TOTP -> "Invalid TOTP code! Server time: ... IP: ..."
-    //   * E-mail             -> "Token is invalid! IP: ..."
-    //   * a used/expired mail-> "Token has expired" / "No token available! IP: ..."
-    if msg.starts_with("invalid totp code")
-        || msg.starts_with("token is invalid")
-        || msg.starts_with("token has expired")
-        || msg.starts_with("no token available")
-        || msg.starts_with("two-step token is invalid")
-    {
-        return AppError::VaultTwoFactorInvalid;
-    }
-    if msg.contains("username or password") {
-        return AppError::VaultAuthFailed;
-    }
-    if msg.contains("not logged in") || msg.contains("you are not logged in") {
-        return AppError::VaultSessionInvalid;
-    }
-    if msg.contains("locked") {
-        return AppError::VaultLocked;
-    }
-    AppError::VaultCliError
 }
 
 /// `bw status --raw`. Returns the parsed [`VaultStatus`].
@@ -428,7 +537,7 @@ fn classify_failure(error_code: Option<i32>, message: Option<String>) -> AppErro
 pub async fn status(bw: &PathBuf) -> AppResult<VaultStatus> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["status"]);
-    let resp = run_bw(cmd).await?;
+    let resp = run_bw(cmd, "status").await?;
 
     // `bw status` data is the status object itself (older CLI) or nested
     // under `data.template` (2026.7.0).
@@ -501,7 +610,7 @@ pub async fn login(
     }
     // Inspect the envelope directly: a failure may still be recoverable
     // (see the "already logged in" handling below).
-    let resp = run_bw_envelope(cmd).await?;
+    let resp = run_bw_envelope(cmd, "login").await?;
 
     if resp.success {
         // Session key is in data.raw on successful login.
@@ -610,7 +719,7 @@ fn already_logged_in_email(message: &Option<String>) -> Option<String> {
 pub async fn unlock(bw: &PathBuf, password: &Zeroizing<String>) -> AppResult<()> {
     let mut cmd = bw_command_with_password(bw, password)?;
     cmd.args(["unlock", "--passwordenv", PASSWORD_ENV]);
-    let resp = run_bw(cmd).await?;
+    let resp = run_bw(cmd, "unlock").await?;
     let raw = resp
         .data
         .get("raw")
@@ -627,7 +736,7 @@ pub async fn unlock(bw: &PathBuf, password: &Zeroizing<String>) -> AppResult<()>
 pub async fn lock(bw: &PathBuf) -> AppResult<()> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["lock"]);
-    run_bw(cmd).await?;
+    run_bw(cmd, "lock").await?;
     session::clear();
     Ok(())
 }
@@ -636,7 +745,7 @@ pub async fn lock(bw: &PathBuf) -> AppResult<()> {
 pub async fn logout(bw: &PathBuf) -> AppResult<()> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["logout"]);
-    run_bw(cmd).await?;
+    run_bw(cmd, "logout").await?;
     session::clear();
     Ok(())
 }
@@ -645,7 +754,7 @@ pub async fn logout(bw: &PathBuf) -> AppResult<()> {
 pub async fn sync(bw: &PathBuf) -> AppResult<()> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["sync"]);
-    run_bw(cmd).await.map(|_| ())
+    run_bw(cmd, "sync").await.map(|_| ())
 }
 
 /// `bw list items` → decrypted [`CipherResponse`] list. Caller converts to
@@ -657,7 +766,7 @@ pub async fn sync(bw: &PathBuf) -> AppResult<()> {
 pub async fn list_items(bw: &PathBuf) -> AppResult<Vec<CipherResponse>> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["list", "items"]);
-    let resp = run_bw(cmd).await?;
+    let resp = run_bw(cmd, "list items").await?;
     let list = match resp.data.get("object").and_then(|v| v.as_str()) {
         Some("list") => resp
             .data
@@ -684,7 +793,7 @@ pub async fn list_items(bw: &PathBuf) -> AppResult<Vec<CipherResponse>> {
 pub async fn get_password(bw: &PathBuf, item_id: &str) -> AppResult<Zeroizing<String>> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["get", "password", item_id]);
-    let resp = run_bw(cmd).await?;
+    let resp = run_bw(cmd, "get password").await?;
     let pw = extract_string_response_data(&resp.data).ok_or(AppError::VaultItemNotFound {
         item_id: item_id.to_string(),
     })?;
@@ -714,7 +823,7 @@ pub(crate) fn extract_string_response_data(data: &serde_json::Value) -> Option<&
 pub async fn get_username(bw: &PathBuf, item_id: &str) -> AppResult<String> {
     let mut cmd = bw_command(bw)?;
     cmd.args(["get", "item", item_id]);
-    let resp = run_bw(cmd).await?;
+    let resp = run_bw(cmd, "get item").await?;
     let username = resp
         .data
         .get("login")
@@ -1063,5 +1172,94 @@ mod tests {
         let found = super::find_in_npm_bin(appdata).unwrap();
         assert!(found.ends_with("bw.cmd"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn message_kind_labels_every_known_failure() {
+        assert_eq!(message_kind(None), KIND_NO_MESSAGE);
+        assert_eq!(message_kind(Some("Vault is locked.")), KIND_VAULT_LOCKED);
+        assert_eq!(
+            message_kind(Some("Code is required.")),
+            KIND_TWO_FACTOR_REQUIRED
+        );
+        assert_eq!(
+            message_kind(Some("Login failed. No provider selected.")),
+            KIND_TWO_FACTOR_REQUIRED
+        );
+        assert_eq!(message_kind(Some("Login failed.")), KIND_TWO_FACTOR_INVALID);
+        assert_eq!(
+            message_kind(Some(
+                "Invalid TOTP code! Server time: 2026-12-27 IP: 1.2.3.4"
+            )),
+            KIND_TWO_FACTOR_INVALID
+        );
+        assert_eq!(
+            message_kind(Some("Token is invalid! IP: 172.19.0.1")),
+            KIND_TWO_FACTOR_INVALID
+        );
+        assert_eq!(
+            message_kind(Some("Token has expired")),
+            KIND_TWO_FACTOR_INVALID
+        );
+        assert_eq!(
+            message_kind(Some("No token available! IP: 1.2.3.4")),
+            KIND_TWO_FACTOR_INVALID
+        );
+        assert_eq!(
+            message_kind(Some("Username or password is incorrect. Try again")),
+            KIND_BAD_CREDENTIALS
+        );
+        assert_eq!(
+            message_kind(Some("You are not logged in.")),
+            KIND_NOT_LOGGED_IN
+        );
+        assert_eq!(
+            message_kind(Some("You are already logged in as a@b.com.")),
+            KIND_ALREADY_LOGGED_IN
+        );
+        assert_eq!(
+            message_kind(Some("something new from the server")),
+            KIND_UNKNOWN
+        );
+    }
+
+    #[test]
+    fn message_kind_and_error_code_never_drift() {
+        // The label written to the log and the error surfaced to the user are
+        // derived from the same function, so they must agree for every
+        // message the CLI is known to produce.
+        let cases: Vec<(Option<&str>, &str)> = vec![
+            (Some("Vault is locked."), "VAULT_LOCKED"),
+            (Some("Code is required."), "VAULT_TWO_FACTOR_REQUIRED"),
+            (
+                Some("Login failed. No provider selected."),
+                "VAULT_TWO_FACTOR_REQUIRED",
+            ),
+            (Some("Login failed."), "VAULT_TWO_FACTOR_INVALID"),
+            (
+                Some("Invalid TOTP code! Server time: x IP: 1.2.3.4"),
+                "VAULT_TWO_FACTOR_INVALID",
+            ),
+            (
+                Some("Username or password is incorrect. Try again"),
+                "VAULT_AUTH_FAILED",
+            ),
+            (Some("You are not logged in."), "VAULT_SESSION_INVALID"),
+            (
+                Some("You are already logged in as a@b.com."),
+                "VAULT_CLI_ERROR",
+            ),
+            (Some("mystery from the server"), "VAULT_CLI_ERROR"),
+            (None, "VAULT_CLI_ERROR"),
+        ];
+        for (msg, expected) in cases {
+            let err = classify_failure(None, msg.map(|m| m.to_string()));
+            assert_eq!(
+                err.error_code(),
+                expected,
+                "message {msg:?} classified as {}",
+                err.error_code()
+            );
+        }
     }
 }
