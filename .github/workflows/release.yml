@@ -113,7 +113,12 @@ jobs:
           # local tag/history state is unreliable (this produced empty
           # release notes). ls-remote + version sort is clone-independent;
           # sort -V orders v0.2.0-alpha.2 < v0.2.0-alpha.3 < future beta.
-          prev=$(git ls-remote --tags origin | awk -F/ '{print $NF}' | grep -vx "$current" | grep -v '\^{}$' | sort -V | tail -n1 || true)
+          prev=$(git ls-remote --tags origin 2>/dev/null | awk -F/ '{print $NF}' | grep -vx "$current" | grep -v '\^{}$' | sort -V | tail -n1 || true)
+          if [ -z "$prev" ]; then
+            echo "::warning::ls-remote gave no previous tag; falling back to the releases API" >&2
+            prev=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' 2>/dev/null | grep -vx "$current" | sort -V | tail -n1 || true)
+          fi
+          echo "resolved prev=${prev:-<empty>}" >&2
           if [ -n "$prev" ]; then
             range="${prev}..${current}"
             compare="https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${current}"
