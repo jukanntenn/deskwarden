@@ -28,13 +28,31 @@
   },
   "saved": "Settings saved.",
   "saveFailed": "Failed to save settings.",
+  "aboutSection": "About & Updates",
+  "about": {
+    "title": "About Deskwarden",
+    "description": "A Bitwarden quick-fill overlay for Windows. Press Ctrl+Alt+\\ to summon the overlay near the cursor.",
+    "updateAvailable": "Update available",
+    "updateAvailableDesc": "Deskwarden {{version}} is available. You are on {{current}}.",
+    "techStack": "Built with",
+    "checkUpdate": "Check for updates",
+    "github": "GitHub"
+  },
   "update": {
+    "title": "Check for Updates",
     "available": "Update available",
     "availableDescription": "Deskwarden {{version}} is available. You are on {{current}}.",
     "install": "Download and install",
     "installing": "Installing…",
     "later": "Later",
     "uptodate": "Deskwarden is up to date.",
-    "relaunching": "Relaunching…"
+    "relaunching": "Relaunching…",
+    "installed": "Update installed successfully.",
+    "check": "Check for updates",
+    "checking": "Checking for updates…",
+    "checkFailed": "Failed to check for updates.",
+    "installFailed": "Failed to install update.",
+    "retry": "Retry",
+    "relaunchFailed": "Failed to relaunch."
   }
 }

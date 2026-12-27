@@ -28,13 +28,31 @@
   },
   "saved": "设置已保存。",
   "saveFailed": "保存设置失败。",
+  "aboutSection": "关于与更新",
+  "about": {
+    "title": "关于 Deskwarden",
+    "description": "Windows 上的 Bitwarden 快速填充浮层。按 Ctrl+Alt+\\ 召唤光标附近的浮层。",
+    "updateAvailable": "有可用更新",
+    "updateAvailableDesc": "Deskwarden {{version}} 可用。当前版本 {{current}}。",
+    "techStack": "技术栈",
+    "checkUpdate": "检查更新",
+    "github": "GitHub"
+  },
   "update": {
+    "title": "检查更新",
     "available": "有可用更新",
     "availableDescription": "Deskwarden {{version}} 可用。当前版本 {{current}}。",
     "install": "下载并安装",
     "installing": "安装中…",
     "later": "稍后",
     "uptodate": "Deskwarden 已是最新版本。",
-    "relaunching": "重启中…"
+    "relaunching": "重启中…",
+    "installed": "更新安装成功。",
+    "check": "检查更新",
+    "checking": "正在检查更新…",
+    "checkFailed": "检查更新失败。",
+    "installFailed": "安装更新失败。",
+    "retry": "重试",
+    "relaunchFailed": "重启失败。"
   }
 }
