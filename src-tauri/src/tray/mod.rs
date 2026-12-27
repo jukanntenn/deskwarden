@@ -85,33 +85,41 @@ fn show_main(app: &AppHandle) {
 }
 
 async fn lock_vault(app: &AppHandle) {
-    use crate::commands::vault::bw_path;
-    let mut ok = false;
-    if let Ok(bw) = bw_path(app) {
-        match crate::vault::cli::lock(&bw).await {
-            Ok(()) => ok = true,
-            Err(e) => tracing::warn!(error = %e.error_code(), "tray lock failed"),
+    let _ = crate::telemetry::run_command("tray_lock", async {
+        use crate::commands::vault::bw_path;
+        let mut ok = false;
+        if let Ok(bw) = bw_path(app) {
+            match crate::vault::cli::lock(&bw).await {
+                Ok(()) => ok = true,
+                Err(e) => tracing::warn!(error_code = e.error_code(), "tray lock failed"),
+            }
         }
-    }
-    // Clear the cache regardless (a half-failed lock must not serve stale
-    // summaries), and notify the frontend only on a clean transition.
-    crate::vault::cache::clear();
-    if ok {
-        emit_state_changed(app, VaultState::Locked);
-    }
+        // Clear the cache regardless (a half-failed lock must not serve stale
+        // summaries), and notify the frontend only on a clean transition.
+        crate::vault::cache::clear();
+        if ok {
+            emit_state_changed(app, VaultState::Locked);
+        }
+        Ok(())
+    })
+    .await;
 }
 
 async fn logout_vault(app: &AppHandle) {
-    use crate::commands::vault::bw_path;
-    let mut ok = false;
-    if let Ok(bw) = bw_path(app) {
-        match crate::vault::cli::logout(&bw).await {
-            Ok(()) => ok = true,
-            Err(e) => tracing::warn!(error = %e.error_code(), "tray logout failed"),
+    let _ = crate::telemetry::run_command("tray_logout", async {
+        use crate::commands::vault::bw_path;
+        let mut ok = false;
+        if let Ok(bw) = bw_path(app) {
+            match crate::vault::cli::logout(&bw).await {
+                Ok(()) => ok = true,
+                Err(e) => tracing::warn!(error_code = e.error_code(), "tray logout failed"),
+            }
         }
-    }
-    crate::vault::cache::clear();
-    if ok {
-        emit_state_changed(app, VaultState::Unauthenticated);
-    }
+        crate::vault::cache::clear();
+        if ok {
+            emit_state_changed(app, VaultState::Unauthenticated);
+        }
+        Ok(())
+    })
+    .await;
 }

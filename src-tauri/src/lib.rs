@@ -62,6 +62,22 @@ pub fn run() {
             // 2. Logging.
             telemetry::init_logging(&config.telemetry, &log_dir);
 
+            // The first line of every log file: what ran, where it writes,
+            // and which config it loaded. Without it a log file found on a
+            // user's machine cannot be tied to a build or a configuration.
+            tracing::info!(
+                event = "app.start",
+                version = env!("CARGO_PKG_VERSION"),
+                pid = std::process::id(),
+                log_dir = %log_dir.display(),
+                log_level = %config.telemetry.log_level,
+                config_path = %DeskwardenConfig::config_path()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|_| "<unavailable>".to_string()),
+                key_present = vault::session::is_set(),
+                "deskwarden started"
+            );
+
             // Best-effort expired-log cleanup at startup.
             telemetry::cleanup::run(&log_dir, config.telemetry.log_retention_days);
 
@@ -89,6 +105,11 @@ pub fn run() {
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 if let Ok(bw) = commands::vault::bw_path(&app_handle) {
+                    tracing::info!(
+                        event = "bw.path",
+                        path = %bw.display(),
+                        "bw.exe path resolved"
+                    );
                     match vault::cli::status(&bw).await {
                         Ok(status) if status.state == vault::models::VaultState::Unlocked => {
                             if let Err(e) = vault::cache::refresh(&bw).await {

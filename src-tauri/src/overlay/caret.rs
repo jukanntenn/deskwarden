@@ -19,6 +19,37 @@
 
 use crate::overlay::position::PhysicalCursor;
 
+/// Which source produced the popup anchor.
+///
+/// The anchor decides where the popup opens. When a user reports "the popup
+/// opens in the wrong place", the anchor source is the first thing to look
+/// at: a mouse fallback means no caret could be read from the focused
+/// element (Chromium without an accessibility tree, a game, a remote
+/// desktop), which is a different problem than a mis-clamped position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnchorSource {
+    /// UI Automation TextPattern (Chrome, Edge, Electron, WPF, Terminal).
+    Uia,
+    /// Classic Win32 rcCaret (classic Edit/RichEdit controls).
+    GuiThreadInfo,
+    /// Mouse cursor fallback (no caret could be read).
+    Mouse,
+    /// Nothing could be resolved; the work-area centre was used.
+    Center,
+}
+
+impl AnchorSource {
+    /// Stable label for the log.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AnchorSource::Uia => "uia",
+            AnchorSource::GuiThreadInfo => "gui_thread_info",
+            AnchorSource::Mouse => "mouse",
+            AnchorSource::Center => "center",
+        }
+    }
+}
+
 /// Resolve the caret screen position (physical pixels) for the currently
 /// focused element, cascading through the available sources.
 ///
@@ -26,9 +57,21 @@ use crate::overlay::position::PhysicalCursor;
 /// fallback effectively always succeeds), so callers can treat the result as a
 /// best-effort anchor rather than a hard error.
 pub fn resolve_caret() -> Option<PhysicalCursor> {
-    uia_caret()
-        .or_else(guitreadinfo_caret)
-        .or_else(mouse_physical)
+    resolve_caret_with_source().map(|(cursor, _)| cursor)
+}
+
+/// Resolve the caret position *and* report which source produced it.
+///
+/// Same cascade as [`resolve_caret`], but the source is returned so the
+/// caller can log it.
+pub fn resolve_caret_with_source() -> Option<(PhysicalCursor, AnchorSource)> {
+    if let Some(cursor) = uia_caret() {
+        return Some((cursor, AnchorSource::Uia));
+    }
+    if let Some(cursor) = guitreadinfo_caret() {
+        return Some((cursor, AnchorSource::GuiThreadInfo));
+    }
+    mouse_physical().map(|cursor| (cursor, AnchorSource::Mouse))
 }
 
 /// UI Automation path: focused element → `TextPattern`/`TextPattern2` → caret

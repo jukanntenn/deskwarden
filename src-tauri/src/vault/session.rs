@@ -35,6 +35,12 @@ pub fn set(key_bytes: Vec<u8>) -> AppResult<()> {
     let secret = SecretBytes::new(&key_bytes)?;
     let mut guard = cell().lock().expect("session mutex poisoned");
     *guard = Some(secret);
+    // Never log the key itself -- only the fact that one is now held. The
+    // key is the master credential for the vault (see the module docs).
+    tracing::info!(
+        event = "session.set",
+        "vault session key stored in memory (DPAPI-wrapped)"
+    );
     Ok(())
 }
 
@@ -75,7 +81,11 @@ pub fn is_set() -> bool {
 /// Drop the current session key (lock / logout / app exit).
 pub fn clear() {
     let mut guard = cell().lock().expect("session mutex poisoned");
+    let had_key = guard.is_some();
     *guard = None;
+    if had_key {
+        tracing::info!(event = "session.clear", "vault session key cleared");
+    }
 }
 
 /// Inject the current session key into a `Command` as `BW_SESSION`. No-op
@@ -85,6 +95,10 @@ pub fn inject_env(cmd: &mut Command) -> AppResult<bool> {
         return Ok(false);
     };
     cmd.env("BW_SESSION", key.as_str());
+    tracing::debug!(
+        event = "session.inject",
+        "session key injected into the bw child environment"
+    );
     Ok(true)
 }
 

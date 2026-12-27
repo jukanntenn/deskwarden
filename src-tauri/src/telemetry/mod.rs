@@ -19,8 +19,12 @@
 //! periodically; no OpenTelemetry crate is pulled in (spec 11 §3.5).
 
 pub mod cleanup;
+pub mod diagnostics;
+pub mod json_layer;
 pub mod logging;
 pub mod metrics;
 pub mod redact;
 
+pub use diagnostics::run_command;
 pub use logging::init_logging;
+pub use redact::sanitize_text;

@@ -64,8 +64,11 @@ pub fn spawn_refresher(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn vault_status(app: AppHandle) -> AppResult<VaultStatus> {
-    let bw = bw_path(&app)?;
-    cli::status(&bw).await
+    crate::telemetry::run_command("vault_status", async {
+        let bw = bw_path(&app)?;
+        cli::status(&bw).await
+    })
+    .await
 }
 
 /// Log in, optionally answering a two-step challenge.
@@ -88,122 +91,140 @@ pub async fn vault_login(
     method: Option<u8>,
     code: Option<String>,
 ) -> AppResult<cli::LoginOutcome> {
-    let bw = bw_path(&app)?;
-    let pw = Zeroizing::new(password);
-    let outcome = cli::login(&bw, &email, &pw, method, code.as_deref()).await?;
+    crate::telemetry::run_command("vault_login", async {
+        let bw = bw_path(&app)?;
+        let pw = Zeroizing::new(password);
+        let outcome = cli::login(&bw, &email, &pw, method, code.as_deref()).await?;
 
-    match outcome {
-        cli::LoginOutcome::LoggedIn => {
-            // A successful login hands Deskwarden the session key
-            // (`data.raw`), so the app is unlocked from here on. The CLI's
-            // own `bw status` is NOT a valid probe for this: the CLI is
-            // stateless by design and keeps reporting "locked" until a
-            // caller passes the session key back through `BW_SESSION`
-            // (live probe 2026-12-26, `bw 2026.7.0`) — trusting it would
-            // throw away the session we just obtained and ask for the
-            // master password a second time.
-            if let Err(e) = cache::refresh(&bw).await {
-                tracing::warn!(error = %e, "vault warmup after login failed");
+        match outcome {
+            cli::LoginOutcome::LoggedIn => {
+                // A successful login hands Deskwarden the session key
+                // (`data.raw`), so the app is unlocked from here on. The CLI's
+                // own `bw status` is NOT a valid probe for this: the CLI is
+                // stateless by design and keeps reporting "locked" until a
+                // caller passes the session key back through `BW_SESSION`
+                // (live probe 2026-12-26, `bw 2026.7.0`) — trusting it would
+                // throw away the session we just obtained and ask for the
+                // master password a second time.
+                if let Err(e) = cache::refresh(&bw).await {
+                    tracing::warn!(error = %e, "vault warmup after login failed");
+                }
+                emit_state_changed(&app, VaultState::Unlocked);
+                spawn_refresher(&app);
+                Ok(cli::LoginOutcome::LoggedIn)
             }
-            emit_state_changed(&app, VaultState::Unlocked);
-            spawn_refresher(&app);
-            Ok(cli::LoginOutcome::LoggedIn)
+            // Requesting an email code is not an error: the user still has to
+            // type the code, so the UI states that it was requested.
+            cli::LoginOutcome::TwoFactorCodeSent { method } => {
+                Ok(cli::LoginOutcome::TwoFactorCodeSent { method })
+            }
         }
-        // Requesting an email code is not an error: the user still has to
-        // type the code, so the UI states that it was requested.
-        cli::LoginOutcome::TwoFactorCodeSent { method } => {
-            Ok(cli::LoginOutcome::TwoFactorCodeSent { method })
-        }
-    }
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn vault_unlock(app: AppHandle, password: String) -> AppResult<()> {
-    let bw = bw_path(&app)?;
-    let pw = Zeroizing::new(password);
-    cli::unlock(&bw, &pw).await?;
-    // Warm the cache BEFORE reporting the unlocked state. The overlay's hot
-    // path reads the cache, and a cold cache would make the first summon pay
-    // the full `bw sync` + `bw list items` cost (8+ s measured). The user
-    // waits on the unlock screen during this (spec 07 §3.2).
-    if let Err(e) = cache::refresh(&bw).await {
-        tracing::warn!(error = %e, "vault warmup after unlock failed");
-    }
-    emit_state_changed(&app, VaultState::Unlocked);
-    spawn_refresher(&app);
-    Ok(())
+    crate::telemetry::run_command("vault_unlock", async {
+        let bw = bw_path(&app)?;
+        let pw = Zeroizing::new(password);
+        cli::unlock(&bw, &pw).await?;
+        // Warm the cache BEFORE reporting the unlocked state. The overlay's hot
+        // path reads the cache, and a cold cache would make the first summon pay
+        // the full `bw sync` + `bw list items` cost (8+ s measured). The user
+        // waits on the unlock screen during this (spec 07 §3.2).
+        if let Err(e) = cache::refresh(&bw).await {
+            tracing::warn!(error = %e, "vault warmup after unlock failed");
+        }
+        emit_state_changed(&app, VaultState::Unlocked);
+        spawn_refresher(&app);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn vault_lock(app: AppHandle) -> AppResult<()> {
-    let bw = bw_path(&app)?;
-    cli::lock(&bw).await?;
-    cache::clear();
-    emit_state_changed(&app, VaultState::Locked);
-    Ok(())
+    crate::telemetry::run_command("vault_lock", async {
+        let bw = bw_path(&app)?;
+        cli::lock(&bw).await?;
+        cache::clear();
+        emit_state_changed(&app, VaultState::Locked);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn vault_logout(app: AppHandle) -> AppResult<()> {
-    let bw = bw_path(&app)?;
-    cli::logout(&bw).await?;
-    cache::clear();
-    emit_state_changed(&app, VaultState::Unauthenticated);
-    Ok(())
+    crate::telemetry::run_command("vault_logout", async {
+        let bw = bw_path(&app)?;
+        cli::logout(&bw).await?;
+        cache::clear();
+        emit_state_changed(&app, VaultState::Unauthenticated);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn vault_sync(app: AppHandle) -> AppResult<()> {
-    cache::clear();
-    // `refresh` syncs and re-lists, so the cache reflects the server again.
-    refresh_cache(&app).await?;
-    Ok(())
+    crate::telemetry::run_command("vault_sync", async {
+        cache::clear();
+        // `refresh` syncs and re-lists, so the cache reflects the server again.
+        refresh_cache(&app).await?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn vault_list_items(app: AppHandle) -> AppResult<Vec<CipherSummary>> {
-    // The overlay is only ever shown when the session is set (the summon flow
-    // enforces that gate), but its hidden webview runs this query at startup.
-    // Serve an empty list instead of failing so a locked vault never spawns
-    // bw.exe or surfaces an error toast from an invisible window; the
-    // `overlay:opened` event refetches on every summon (spec 07 §3.6).
-    if !crate::vault::session::is_set() {
-        return Ok(Vec::new());
-    }
-    let start = std::time::Instant::now();
-    crate::telemetry::metrics::incr_vault_list_total();
-
-    // Hot path: the cache already holds the summaries → return them without
-    // spawning `bw` (spec 07 §3.2). Entries are served even when they are
-    // stale (stale-while-revalidate): a `bw` spawn costs 3-6 s and must
-    // never block the overlay.
-    if let Some(cached) = cache::get()? {
-        crate::telemetry::metrics::incr_vault_list_cache_hits();
-        let elapsed = start.elapsed().as_millis() as u64;
-        crate::telemetry::metrics::record_vault_list_duration(elapsed);
-        tracing::info!(
-            duration_ms = elapsed,
-            items = cached.len(),
-            fresh = cache::is_fresh(),
-            "vault list served from cache"
-        );
-
-        if !cache::is_fresh() {
-            // Refresh in the background; the overlay keeps the stale list.
-            let app2 = app.clone();
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = refresh_cache(&app2).await {
-                    tracing::warn!(error = %e, "background vault refresh failed");
-                }
-            });
+    crate::telemetry::run_command("vault_list_items", async {
+        // The overlay is only ever shown when the session is set (the summon flow
+        // enforces that gate), but its hidden webview runs this query at startup.
+        // Serve an empty list instead of failing so a locked vault never spawns
+        // bw.exe or surfaces an error toast from an invisible window; the
+        // `overlay:opened` event refetches on every summon (spec 07 §3.6).
+        if !crate::vault::session::is_set() {
+            return Ok(Vec::new());
         }
-        return Ok(cached);
-    }
+        let start = std::time::Instant::now();
+        crate::telemetry::metrics::incr_vault_list_total();
 
-    // Cold path: nothing cached yet (first unlock whose warmup failed, or a
-    // vault that is genuinely empty). A spawn is unavoidable here, so block
-    // for it — the overlay shows a loading state meanwhile.
-    let summaries = refresh_cache(&app).await?;
-    crate::telemetry::metrics::record_vault_list_duration(start.elapsed().as_millis() as u64);
-    Ok(summaries)
+        // Hot path: the cache already holds the summaries → return them without
+        // spawning `bw` (spec 07 §3.2). Entries are served even when they are
+        // stale (stale-while-revalidate): a `bw` spawn costs 3-6 s and must
+        // never block the overlay.
+        if let Some(cached) = cache::get()? {
+            crate::telemetry::metrics::incr_vault_list_cache_hits();
+            let elapsed = start.elapsed().as_millis() as u64;
+            crate::telemetry::metrics::record_vault_list_duration(elapsed);
+            tracing::info!(
+                duration_ms = elapsed,
+                items = cached.len(),
+                fresh = cache::is_fresh(),
+                "vault list served from cache"
+            );
+
+            if !cache::is_fresh() {
+                // Refresh in the background; the overlay keeps the stale list.
+                let app2 = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = refresh_cache(&app2).await {
+                        tracing::warn!(error = %e, "background vault refresh failed");
+                    }
+                });
+            }
+            return Ok(cached);
+        }
+
+        // Cold path: nothing cached yet (first unlock whose warmup failed, or a
+        // vault that is genuinely empty). A spawn is unavoidable here, so block
+        // for it — the overlay shows a loading state meanwhile.
+        let summaries = refresh_cache(&app).await?;
+        crate::telemetry::metrics::record_vault_list_duration(start.elapsed().as_millis() as u64);
+        Ok(summaries)
+    })
+    .await
 }
