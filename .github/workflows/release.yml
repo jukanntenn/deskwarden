@@ -64,7 +64,14 @@ jobs:
     runs-on: windows-latest
     needs: metadata
     steps:
+      # Full history + all tags: the release-notes step resolves the
+      # previous tag and the commit range between the two tags. The
+      # default checkout (--no-tags --depth=1) leaves neither in the
+      # clone, which produced empty release notes.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup pnpm
         # No `version:` input: package.json's `packageManager`
