@@ -101,6 +101,10 @@ jobs:
         run: |
           set -euo pipefail
           current="${GITHUB_REF_NAME}"
+          # actions/checkout fetches the tag ref only (--no-tags --depth=1),
+          # so the previous tags are not in the clone yet. Fetch them (and
+          # the commits they point to) before picking the compare base.
+          git fetch --tags --force origin >/dev/null 2>&1 || true
           prev=$(git tag --merged HEAD --sort=-creatordate | grep -vx "$current" | head -n1 || true)
           if [ -n "$prev" ]; then
             range="${prev}..${current}"
