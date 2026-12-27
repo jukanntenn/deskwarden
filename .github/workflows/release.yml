@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   # ubuntu-latest on purpose: this job is the release pipeline's local-verifiable
-  # surface (`act` can run it end-to-end, see RELEASE.md §8). It gates the
+  # surface (`act` can run it end-to-end, see RELEASE.md section 8). It gates the
   # build so a drifted or mis-tagged release fails here instead of shipping.
   metadata:
     name: Validate tag + three-way version sync
@@ -24,16 +24,22 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
       prerelease: ${{ steps.release.outputs.prerelease }}
+      changelog: ${{ steps.release.outputs.changelog }}
     steps:
       - uses: actions/checkout@v4
 
       # Strict semver gate + consistency gate: the tag must be v-prefixed
       # semver AND equal the version in package.json / Cargo.toml /
-      # tauri.conf.json (spec 12 §3.5 three-way sync). This is the CI
+      # tauri.conf.json (spec 12 section 3.5 three-way sync). This is the CI
       # counterpart of the spec 23 F22 audit finding (sync script drifting
       # from tauri.conf.json): a tag that disagrees with the repo fails
       # the workflow instead of producing a mismatched release.
-      - name: Resolve semver and verify version sync
+      #
+      # The same step extracts this version's hand-written CHANGELOG.md
+      # section as the release notes body: release notes describe what
+      # changed for users, not commit subjects
+      # (skills/releasing/SKILL.md).
+      - name: Resolve semver, verify sync, extract changelog notes
         id: release
         shell: bash
         run: |
@@ -52,26 +58,46 @@ jobs:
             echo "::error::fix: python scripts/sync_version.py, or re-tag with the bumped version"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          if [ ! -f CHANGELOG.md ]; then
+            echo "::error::CHANGELOG.md missing; hand-write the release entry before tagging (skills/releasing/SKILL.md)"
+            exit 1
           fi
+          changelog=$(python3 - "$version" <<'PY'
+          import re
+          import sys
+
+          version = sys.argv[1]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          match = re.search(
+              rf"^## \[?{re.escape(version)}\]?[^\n]*\n(.*?)(?=^## \[|\Z)",
+              text,
+              re.MULTILINE | re.DOTALL,
+          )
+          print((match.group(1).strip() + "\n") if match else "")
+          PY
+          )
+          if [ -z "$changelog" ]; then
+            echo "::error::CHANGELOG.md has no section for $version; hand-write the entry under [Unreleased] and release again"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "prerelease=false"
+            else
+              echo "prerelease=true"
+            fi
+            echo "changelog<<NOTES_EOF"
+            echo "$changelog"
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     name: Build NSIS + publish release
     runs-on: windows-latest
     needs: metadata
     steps:
-      # Full history + all tags: the release-notes step resolves the
-      # previous tag and the commit range between the two tags. The
-      # default checkout (--no-tags --depth=1) leaves neither in the
-      # clone, which produced empty release notes.
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
 
       - name: Setup pnpm
         # No `version:` input: package.json's `packageManager`
@@ -96,61 +122,12 @@ jobs:
         with:
           workspaces: src-tauri
 
-      # Compose release notes deterministically. GitHub's auto notes pick
-      # the previous *stable* tag as the compare base, which with an all-
-      # prerelease history yields a wrong or stale "What's Changed"
-      # (v0.2.0-alpha.2 initially duplicated alpha.1's notes). Generate from
-      # the most recent tag merged into HEAD instead, so every release lists
-      # exactly the commits since the previous tag.
-      - name: Compose release notes
-        id: notes
-        shell: bash
-        run: |
-          set -euo pipefail
-          current="${GITHUB_REF_NAME}"
-          # Resolve the previous tag from the REMOTE, not the clone:
-          # actions/checkout ends with a depth-1 fetch of the tag ref, so
-          # local tag/history state is unreliable (this produced empty
-          # release notes). ls-remote + version sort is clone-independent;
-          # sort -V orders v0.2.0-alpha.2 < v0.2.0-alpha.3 < future beta.
-          prev=$(git ls-remote --tags origin 2>/dev/null | awk -F/ '{print $NF}' | grep -vx "$current" | grep -v '\^{}$' | sort -V | tail -n1 || true)
-          if [ -z "$prev" ]; then
-            echo "::warning::ls-remote gave no previous tag; falling back to the releases API" >&2
-            prev=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name' 2>/dev/null | grep -vx "$current" | sort -V | tail -n1 || true)
-          fi
-          echo "resolved prev=${prev:-<empty>}" >&2
-          if [ -n "$prev" ]; then
-            range="${prev}..${current}"
-            compare="https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${current}"
-          else
-            range=""
-            compare="https://github.com/${GITHUB_REPOSITORY}/commits/${current}"
-          fi
-          {
-            echo "## What's Changed"
-            if [ -n "$range" ]; then
-              # The clone can be shallow (checkout's depth-1 tag fetch),
-              # so git log may fail; never let that kill the step — fall
-              # back to the compare API for the subjects.
-              commits=$(git log --oneline --no-merges "$range" 2>/dev/null | sed 's/^/* /' || true)
-              if [ -z "$commits" ]; then
-                commits=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${prev}...${current}" --jq '.commits[] | "/* " + (.commit.message | split("\n")[0])' 2>/dev/null || true)
-              fi
-              echo "$commits"
-            fi
-            echo
-            echo "**Full Changelog**: ${compare}"
-          } > notes.md
-          {
-            echo "body<<NOTES_EOF"
-            cat notes.md
-            echo "NOTES_EOF"
-          } >> "$GITHUB_OUTPUT"
-
       # Build the NSIS installer + updater signature + latest.json.
       # `TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-      # come from repo secrets (spec 12 §3.3). Windows code-signing secrets
-      # are reserved but empty in the first version (spec 12 §3.2).
+      # come from repo secrets (spec 12 section 3.3). Windows code-signing
+      # secrets are reserved but empty in the first version (spec 12 section 3.2).
+      # Release notes come from the metadata job's CHANGELOG.md extraction —
+      # hand-written and user-facing, never composed from commit subjects.
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -162,5 +139,5 @@ jobs:
           releaseName: Deskwarden ${{ needs.metadata.outputs.version }}
           releaseDraft: true
           prerelease: ${{ needs.metadata.outputs.prerelease }}
-          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseBody: ${{ needs.metadata.outputs.changelog }}
           args: --bundles nsis

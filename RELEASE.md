@@ -1,6 +1,6 @@
 # Deskwarden 发版规范（RELEASE.md）
 
-> 版本: 1.0.0 · 最后更新: 2026-12-26 · 状态: 已批准
+> 版本: 1.0.0 · 最后更新: 2026-12-27 · 状态: 已批准
 > 对应规范: specs/12（打包/分发/更新）、specs/13（质量/CI）
 > 配套: `skills/releasing/SKILL.md`（Agent 发版操作手册）、`scripts/local-ci.ps1`（本地验证）
 
@@ -8,13 +8,13 @@
 
 本项目发版机制以开源社区广泛采纳的实践为底座，再适配本项目（Windows-only Tauri 桌面应用）：
 
-| 底座机制                                      | 社区来源                    | 本项目适配                                                         |
-| --------------------------------------------- | --------------------------- | ------------------------------------------------------------------ |
-| **Semantic Versioning 2.0.0**                 | semver.org                  | 标签 `vX.Y.Z`（stable）与 `vX.Y.Z-rc.N`（prerelease），严格 semver |
-| **Conventional Commits**                      | conventionalcommits.org     | commitlint 强制（prek commit-msg hook），变更日志可自动生成        |
-| **Keep a Changelog + conventional-changelog** | keepachangelog.com          | `pnpm changelog` 生成 CHANGELOG.md（angular preset）               |
-| **Tag 触发 CI/CD + GitHub Releases 分发**     | GitHub 官方推荐             | `release.yml` 在 `v*` tag 上构建 NSIS 安装包并生成 DRAFT Release   |
-| **Tauri 官方 updater**                        | v2.tauri.app/plugin/updater | Ed25519 签名 + `latest.json` 静态端点 + 应用内自动更新             |
+| 底座机制                                  | 社区来源                    | 本项目适配                                                              |
+| ----------------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
+| **Semantic Versioning 2.0.0**             | semver.org                  | 标签 `vX.Y.Z`（stable）与 `vX.Y.Z-rc.N`（prerelease），严格 semver      |
+| **Conventional Commits**                  | conventionalcommits.org     | commitlint 强制（prek commit-msg hook）；commit 信息只是 changelog 素材 |
+| **Keep a Changelog（手写条目）**          | keepachangelog.com          | CHANGELOG.md 手写面向用户的条目；CI 发版时提取为 release notes          |
+| **Tag 触发 CI/CD + GitHub Releases 分发** | GitHub 官方推荐             | `release.yml` 在 `v*` tag 上构建 NSIS 安装包并生成 DRAFT Release        |
+| **Tauri 官方 updater**                    | v2.tauri.app/plugin/updater | Ed25519 签名 + `latest.json` 静态端点 + 应用内自动更新                  |
 
 **适配要点**：第一版仅 Windows（NSIS currentUser，无需管理员）；版本真源是 `package.json`，`Cargo.toml` 与 `tauri.conf.json` 由 `scripts/sync_version.py` 三处同步；发布产物必须经 DRAFT Release 人工确认后发布。
 
@@ -36,7 +36,11 @@
 prek run --all-files
 prek run --all-files --stage pre-push
 
+# Step 1.5 — 手写 changelog 条目 + review（强制，见 §3.1）
+# 在 CHANGELOG.md 的 [Unreleased] 下写本版本面向用户的条目 → 提交 → review 通过
+
 # Step 2 — 版本 bump + 三处同步 + 提交 + 打 tag
+# （release.py 校验 changelog 条目存在，并把 [Unreleased] 归档为版本段落）
 python scripts/release.py patch            # 或 minor | major
 python scripts/release.py minor --pre rc.1  # prerelease
 
@@ -47,6 +51,14 @@ git push origin main --follow-tags
 `release.py` 内部依次：校验干净工作树 → 跑完整 prek gate（与 CI 同款，绝不 `--no-verify`）→ 计算并校验新版本（必须大于当前版本、tag 不得重复）→ bump package.json + 同步 Cargo.toml/tauri.conf.json → 提交 `chore(release): vX.Y.Z`（过 commitlint）→ 创建 annotated tag。
 
 **禁止**：`pnpm version`（默认提交信息过不了 commitlint）、手工改版本号绕过 sync、`-c core.hooksPath=/dev/null` 类绕过。
+
+### 3.1 Changelog：手写 + review 门禁 + CI 提取
+
+- **手写**：CHANGELOG.md 按 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 格式维护，只写面向用户的变化。conventional commits（`feat:`/`fix:`…）只是素材：从中挑选用户可感知的变化，用用户视角重写；CI 不再从 commit 自动生成 release notes。
+- **review 门禁**：条目必须先写好、提交、并通过 review（用户或指定 reviewer 确认措辞准确），才能继续发版。`release.py` 在打 tag 前强制检查 CHANGELOG.md 中存在本版本条目（`[Unreleased]` 下有内容，或已存在 `## [X.Y.Z]` 段落），缺失即拒绝发版。
+- **发版归档**：`release.py` 打 tag 前把 `[Unreleased]` 重命名为 `## [X.Y.Z] - YYYY-MM-DD` 并单独提交（Keep a Changelog 的惯例：发版日只是改名，不是考古）。
+- **CI 提取**：`release.yml` 的 metadata job 从 CHANGELOG.md 提取对应版本段落，作为 DRAFT GitHub Release 的 body；段落缺失则 workflow 失败，绝不退回 commit 列表。段落提取逻辑与 `release.py` 的门禁必须保持一致。
+- 写作规范与好坏对照见 `skills/releasing/SKILL.md` 的 changelog 写作指南。
 
 ## 4. Prerelease 策略（预发布演进规则）
 
@@ -75,12 +87,13 @@ git push origin main --follow-tags
 
 tag `v*` 触发，两个 job：
 
-| Job        | Runner         | 职责                                                                                                            | 可被 act 验证                                            |
-| ---------- | -------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `metadata` | ubuntu-latest  | 解析 tag semver、三处版本一致性 gate（tag == package.json == Cargo.toml == tauri.conf.json）、输出 release 类型 | ✅ 完整实跑                                              |
-| `build`    | windows-latest | `tauri-apps/tauri-action@v0`：构建 NSIS + Ed25519 签名 + 生成 `latest.json` + 上传 DRAFT GitHub Release         | ⚠️ 仅 dry-run（Windows runner 无法被 Linux Docker 模拟） |
+| Job        | Runner         | 职责                                                                                                                                             | 可被 act 验证                                            |
+| ---------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `metadata` | ubuntu-latest  | 解析 tag semver、三处版本一致性 gate（tag == package.json == Cargo.toml == tauri.conf.json）、从 CHANGELOG.md 提取本版本段落作为 release notes   | ✅ 完整实跑                                              |
+| `build`    | windows-latest | `tauri-apps/tauri-action@v0`：构建 NSIS + Ed25519 签名 + 生成 `latest.json` + 上传 DRAFT GitHub Release（body = metadata 提取的 changelog 段落） | ⚠️ 仅 dry-run（Windows runner 无法被 Linux Docker 模拟） |
 
 - 版本一致性 gate 防的是一类真实事故（spec 23 F22：同步脚本漏掉 tauri.conf.json）：tag 与仓库版本不一致时 workflow 直接失败，绝不产出"版本对不上"的 release。
+- **release notes 来自 CHANGELOG.md**：metadata job 以与 tag 版本匹配的 `## [X.Y.Z]` 段落作为 release body；CHANGELOG.md 缺失或该版本段落为空时 workflow 失败。不再从 commit 列表自动拼装 notes——那会把内部实现细节暴露给用户。
 - `build` job 产出：`Deskwarden_0.2.0_x64-setup.exe`、`.sig`、`latest.json`（tauri-action 自动生成并上传）。
 - Release 保持 **DRAFT**（`releaseDraft: true`），人工确认产物与更新说明后手动 Publish；Publish 前 updater 端点拿不到新 `latest.json`，对用户零影响。
 
@@ -153,6 +166,8 @@ GitHub Actions 的 workflow 改动必须先在本地验证，避免"推送 → C
 - [ ] `act -n` 对全部 workflow 通过；`act -j metadata` 实跑通过
 - [ ] `release.yml` 的 metadata job 能拦住"tag 版本 ≠ 仓库版本"的错误发版（act 实跑验证）
 - [ ] `release.py` 全流程通过（bump → 同步 → 提交 → tag），且 prek gate 与 CI 同款通过
-- [ ] 真实 tag 触发后：DRAFT Release 含 NSIS + `.sig` + `latest.json`，三处版本一致
+- [ ] CHANGELOG.md 为手写条目；`release.py` 在无条目时拒绝发版（本地验证）
+- [ ] metadata job 能从 CHANGELOG.md 提取 tag 版本段落作为 release body（act 实跑验证）；段落缺失时 workflow 失败
+- [ ] 真实 tag 触发后：DRAFT Release 含 NSIS + `.sig` + `latest.json`，notes 为 changelog 段落而非 commit 列表，三处版本一致
 - [ ] 应用内 updater_check 能发现新版本并完成下载 → 验签 → 安装 → 重启
 - [ ] 私钥不在仓库（`git grep -l "TAURI_SIGNING" -- . ':!*.md'` 仅文档命中）

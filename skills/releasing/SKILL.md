@@ -1,16 +1,17 @@
 ---
 name: releasing
-description: 发版与发布（release）操作手册。当用户要求发版、打 tag、发布新版本、验证 GitHub Actions workflow、调试 release.yml / quality.yml、或处理 updater / latest.json / GitHub Release 时使用。基于 RELEASE.md 的发版规范执行完整发版流程。
+description: 发版与发布（release）操作手册。当用户要求发版、打 tag、发布新版本、写或 review CHANGELOG、验证 GitHub Actions workflow、调试 release.yml / quality.yml、或处理 updater / latest.json / GitHub Release 时使用。基于 RELEASE.md 的发版规范执行完整发版流程。
 ---
 
 # Releasing Skill（发版操作手册）
 
 > 依据：`RELEASE.md`（发版规范）、specs/12（打包/更新）、specs/13（CI）。
-> 铁律：**任何推送前本地必须全绿**（`./scripts/local-ci.ps1` + `prek run --all-files`）；**绝不绕过 hooks**（不 `--no-verify`、不 `--no-hooks`）；**绝不把签名私钥写进仓库或日志**。
+> 铁律：**任何推送前本地必须全绿**（`./scripts/local-ci.ps1` + `prek run --all-files`）；**绝不绕过 hooks**（不 `--no-verify`、不 `--no-hooks`）；**绝不把签名私钥写进仓库或日志**；**release notes 只来自手写 CHANGELOG.md，绝不自动提取 commit 信息**。
 
 ## 何时使用
 
 - 发新版本（stable / prerelease）
+- 写或 review CHANGELOG.md 条目
 - 验证或调试 `.github/workflows/` 下任何 workflow（本地 act + actionlint）
 - 处理 GitHub Release 产物（NSIS / `.sig` / `latest.json`）、updater 端点、签名密钥轮换
 
@@ -31,13 +32,77 @@ description: 发版与发布（release）操作手册。当用户要求发版、
 2. **全量质量 gate**（与 CI 完全一致）：
    - `prek run --all-files`
    - `prek run --all-files --stage pre-push`
-3. **版本 bump + 提交 + tag**：
+3. **手写 changelog 条目 + review**（强制门禁，见「Changelog 写作规范」）：
+   - 从 `git log v<prev>..HEAD`、本版本改动与 PR 中挑选**用户可感知**的变化
+   - 按规范写到 `CHANGELOG.md` 的 `[Unreleased]` 下（Keep a Changelog 六分类，一行一条）
+   - 提交（普通 conventional commit，如 `docs(changelog): ...`）
+   - **停下来等 review 通过**：用户或指定 reviewer 确认措辞准确后，才进入第 4 步；未通过不得继续
+4. **版本 bump + 提交 + tag**：
    - stable：`python scripts/release.py patch | minor | major`
    - prerelease：`python scripts/release.py minor --pre rc.1` 或 `python scripts/release.py --version X.Y.Z-rc.N`
-   - `release.py` 内部会再跑一次完整 gate；tag 已存在时它直接报错退出。
-4. **推送**：`git push origin main --follow-tags`
-5. **盯 Release workflow**：确认 `metadata` 与 `build` 两个 job 都成功；DRAFT Release 出现且含 `Deskwarden_<ver>_x64-setup.exe` + `.sig` + `latest.json`。
-6. **人工确认后 Publish**（用户要求发布时）：在 GitHub Release 页面确认产物与更新说明，点 Publish。发布后 updater 端点才会指向新版本。
+   - `release.py` 校验 changelog 条目存在（缺失即拒绝），把 `[Unreleased]` 归档为 `## [X.Y.Z] - YYYY-MM-DD` 并提交，然后打 tag；tag 已存在时直接报错退出
+5. **推送**：`git push origin main --follow-tags`
+6. **盯 Release workflow**：确认 `metadata` 与 `build` 两个 job 都成功；DRAFT Release 出现，notes 是 changelog 段落（不是 commit 列表），产物含 `Deskwarden_<ver>_x64-setup.exe` + `.sig` + `latest.json`
+7. **人工确认后 Publish**（用户要求发布时）：在 GitHub Release 页面确认产物与更新说明，点 Publish。发布后 updater 端点才会指向新版本
+
+## Changelog 写作规范（GitHub 优秀项目 patterns 沉淀）
+
+### 为什么手写
+
+- Keep a Changelog 的第一原则：changelog 是给**人**看的，不是给机器看的——"别把 git log 倒进 changelog"（keepachangelog.com）。
+- GitHub 官方 release notes 只是 PR 列表，发布前仍要人工改成用户语言；且 GitHub Release 不落仓库，仓库内必须保留 CHANGELOG.md（tauri / vite / electron 均如此）。
+- 社区共识（tauri、vite、electron、VS Code 等优秀项目的 CHANGELOG）：changelog 记录**对用户发生了什么**，commit log 记录代码如何变化；同一批 commit，编辑掉 refactor / chore / typo，只留用户可感知的变化。
+- 本项目曾用 conventional-changelog + commit 列表自动生成 notes，产出的是提交摘要而非用户说明；发布流水线自身的修复（`fix(release): ...`）也混进了用户可见的 notes。现改为手写，CI 只负责提取。
+
+### 格式（Keep a Changelog 1.1.0）
+
+- 根目录 `CHANGELOG.md`，**最新版本在最上**；`## [Unreleased]` 收集未发布条目，发版日由 `release.py` 重命名为 `## [X.Y.Z] - YYYY-MM-DD`（发版日只是改名，不是考古）。
+- 六类固定分类，按需省略空类，顺序固定：
+
+  | 分类       | 用于                                   |
+  | ---------- | -------------------------------------- |
+  | Added      | 新增功能 / 能力                        |
+  | Changed    | 现有功能的行为变化（含性能与 UX 改进） |
+  | Deprecated | 即将移除的功能                         |
+  | Removed    | 已移除的功能                           |
+  | Fixed      | 修复的用户可见问题                     |
+  | Security   | 安全修复                               |
+
+- 每条一行；句末可带引用（#issue / PR 链接），但句子本身必须独立成立，删掉引用也读得通。
+- 每个版本标题在文末放 compare 链接：`[0.2.0]: https://github.com/<owner>/deskwarden/compare/v0.1.0...v0.2.0`；首个版本链到 commits 页。
+- **发布历史不可改写**：纠错写进下一个版本的条目，不回改已发布段落。
+
+### 十条写法规则
+
+1. **读者测试**：每条默读 "You can now…"（"你现在可以……"）；追问 "So what?"（那又怎样）——读不通就重写。
+2. **写结果，不写过程**：用户能看到什么变化，而不是改了哪个文件 / 函数 / 分支。
+3. **修复按症状写**：用户遇到的问题 → 现在的行为；不写内部根因。
+4. **一条 = 一个用户可见变化**：同一修复跨多文件时合并成一条最终效果，不按文件拆条。
+5. **跳过**：内部 refactor、CI / lint / test 改动、无安全影响的依赖升级、文档错字、发布流水线自身修复（`chore(release)` / `fix(release)` 永不入条目）。
+6. **行为变化写清"以前 → 现在"和"用户要做什么"**：设置项、配置路径、快捷键、数据格式变化必须给出操作指引。
+7. **只声称已验证的范围**：限定平台 / 场景，不用"全面解决"；区分"改善错误提示"与"根因修复"。
+8. **祈使句、现在时**；不以"本版本包含…"开头（标题已说明版本）。
+9. **prerelease 如实标注不稳定**；已知问题可写 Known issues，帮助用户区分新 bug 与已知问题。
+10. **语言与仓库沟通一致**（本项目 zh 为主，专有名词保留英文）。
+
+### 好 / 坏对照（Deskwarden 语境）
+
+| ✗ commit 视角                                                         | ✓ 用户视角                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------- |
+| `fix(vault): keep node on the child PATH so the npm bw.cmd shim runs` | 修复：bw CLI 经 npm 全局安装时，填充功能偶发失效。 |
+| `feat: add vault cache warmup`                                        | 解锁后首次打开菜单不再等待 vault 同步完成。        |
+| `chore(release): v0.2.0-alpha.3`                                      | （跳过——发布流水线自身不入条目）                   |
+| `refactor(overlay): extract position helper`                          | （跳过——内部重构，用户无感知）                     |
+| `fix(overlay): menu opens off-screen on 125% DPI`                     | 125% 缩放下菜单不再超出屏幕边缘。                  |
+
+### review 检查单（发版前逐项过）
+
+- [ ] 每条回答"用户会看到什么变化"
+- [ ] 无实现细节、内部路径、未验证结论、未交付功能
+- [ ] 无重复条目（相近措辞已合并）
+- [ ] 行为变化写明用户操作与迁移方式
+- [ ] 范围与限制如实（只写已验证的平台 / 场景）
+- [ ] 版本号、日期正确；已发布历史未被改写
 
 ## 版本号决策
 
@@ -61,6 +126,8 @@ description: 发版与发布（release）操作手册。当用户要求发版、
 | `act` 拉镜像超时                            | Docker 未运行或网络受限；先 `docker version`；`-P` 换成可访问的镜像                                                          |
 | actionlint 报 `runner label ... is unknown` | 检查 `runs-on` 拼写（合法标签见 actionlint 输出）                                                                            |
 | metadata job 报版本不一致                   | tag ≠ 仓库版本：不要 force tag；修复合并后发更高版本                                                                         |
+| `release.py` 报 "CHANGELOG.md has no entry" | 条目未写或未提交：在 `[Unreleased]` 下写好、提交、**review 通过**后重跑                                                      |
+| DRAFT Release notes 是 commit 列表          | tag 指向的提交不含新 workflow：确认 tag 之前已合并含 metadata 提取逻辑的 release.yml（`git merge origin/main` 后再发版）     |
 | tauri-action 签名失败                       | secrets `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD` 缺失或私钥与 `tauri.conf.json` pubkey 不匹配；轮换密钥流程见 RELEASE.md §6 |
 | `release.py` 报 "tag already exists"        | 换更高版本重发；已 Publish 的 release 不可变，靠下个版本修正                                                                 |
 | updater 拉到旧版本                          | 检查 release 是否 Publish（draft 的 `latest.json` 不发布）；确认 `latest.json` 里的 version                                  |
@@ -76,4 +143,5 @@ description: 发版与发布（release）操作手册。当用户要求发版、
 - [ ] `git describe --tags --abbrev=0` 指向本次 tag
 - [ ] GitHub Release 为 published，产物含 setup.exe / `.sig` / `latest.json`
 - [ ] 三处版本（package.json / Cargo.toml / tauri.conf.json）== tag 版本
-- [ ] CHANGELOG 已含本次条目（`pnpm changelog`）
+- [ ] CHANGELOG.md 含本次条目（**手写**，非生成）；`[Unreleased]` 已归档为版本段落
+- [ ] DRAFT / published Release 的 notes 与 CHANGELOG.md 段落一致（CI 提取，非 commit 列表）

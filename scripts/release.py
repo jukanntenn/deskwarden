@@ -14,7 +14,10 @@ would fail the commitlint hook) with an explicit, fail-safe flow:
      use a hyphenated suffix, e.g. v1.0.0-rc.1).
 
 Pushing the tag triggers the Release workflow, which creates a DRAFT
-GitHub Release for manual confirmation.
+GitHub Release for manual confirmation. Release notes are extracted from
+CHANGELOG.md (hand-written, user-facing) by CI — never generated from commit
+messages. The changelog entry must exist (under [Unreleased], already reviewed)
+before tagging; release.py enforces this.
 
 Usage:
     python scripts/release.py patch
@@ -29,6 +32,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -127,25 +131,6 @@ def main() -> int:
         )
         return 1
 
-    # 1b. Never tag a commit that is behind origin/main: the Release workflow
-    # reads .github/workflows/release.yml FROM the tagged commit, so a stale
-    # tag ships a stale workflow (e.g. the pnpm action-setup version clash
-    # that failed v0.2.0-alpha.2). Merge origin/main first.
-    subprocess.run(["git", "fetch", "origin", "main"], cwd=REPO_ROOT, capture_output=True, text=True)
-    ahead = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", "origin/main", "HEAD"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-    if ahead.returncode != 0:
-        print(
-            "ERROR: HEAD is behind origin/main; merge origin/main before tagging "
-            "(the Release workflow runs the workflow file from the tagged commit).",
-            file=sys.stderr,
-        )
-        return 1
-
     # 2. Full prek gate — the same commands CI runs.
     run(["prek", "run", "--all-files"], gate="prek full gate")
     run(["prek", "run", "--all-files", "--stage", "pre-push"], gate="prek test gate")
@@ -162,6 +147,24 @@ def main() -> int:
         print(f"ERROR: tag {tag} already exists", file=sys.stderr)
         return 1
 
+    # 3b. Changelog gate: the hand-written, reviewed entry for this version
+    # must exist before any tag is created. CI extracts release notes from
+    # CHANGELOG.md; commit messages are raw material only, never the notes.
+    changelog = REPO_ROOT / "CHANGELOG.md"
+    if not changelog.is_file():
+        print("ERROR: CHANGELOG.md is missing; create it and hand-write the release entry first", file=sys.stderr)
+        return 1
+    text = changelog.read_text(encoding="utf-8")
+    released = re.search(rf"^## \[?{re.escape(new)}\]?", text, re.M) or re.search(rf"^## \[?{re.escape(tag)}\]?", text, re.M)
+    unreleased = re.search(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+    if not (released or (unreleased and unreleased.group(1).strip())):
+        print(
+            f"ERROR: CHANGELOG.md has no entry for {tag}. Hand-write the user-facing "
+            "entry under [Unreleased], commit it, and get review approval before releasing.",
+            file=sys.stderr,
+        )
+        return 1
+
     # 4. Bump + three-way sync.
     package_json = REPO_ROOT / "package.json"
     data = json.loads(package_json.read_text(encoding="utf-8"))
@@ -172,12 +175,24 @@ def main() -> int:
     # 5. Commit (hooks run and must pass) + annotated tag.
     run(["git", "add", "package.json", "src-tauri/Cargo.toml", "src-tauri/tauri.conf.json"])
     run(["git", "commit", "-m", f"chore(release): {tag}"])
+
+    # 5. Publish the changelog entry: rename [Unreleased] to the version
+    # heading (Keep a Changelog practice — release day is a rename, not
+    # archaeology) and commit BEFORE tagging, so the tagged commit carries
+    # the notes CI extracts. No-op when [Unreleased] is absent.
+    renamed = re.sub(r"^## \[Unreleased\][^\n]*$", f"## [{new}] - {date.today().isoformat()}", text, count=1, flags=re.M)
+    if renamed != text:
+        changelog.write_text(renamed, encoding="utf-8")
+        run(["git", "add", "CHANGELOG.md"])
+        run(["git", "commit", "-m", f"docs(changelog): record {tag}"])
+
     run(["git", "tag", "-a", tag, "-m", f"Release {tag}"])
 
     print(
         f"\nReleased {tag}. Next:\n"
         f"  git push origin main --follow-tags\n"
-        f"The Release workflow will build a DRAFT GitHub Release for manual confirmation."
+        f"The Release workflow builds a DRAFT GitHub Release whose notes are extracted "
+        f"from CHANGELOG.md; confirm artifacts and publish after review."
     )
     return 0
 

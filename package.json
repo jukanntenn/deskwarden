@@ -15,7 +15,6 @@
     "test:coverage": "vitest run --coverage",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "quality": "prek run --all-files",
-    "changelog": "conventional-changelog -p angular -i CHANGELOG.md -s",
     "preinstall": "npx only-allow pnpm"
   },
   "dependencies": {
@@ -54,7 +53,6 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.0.0",
     "@vitest/coverage-v8": "^4.0.0",
-    "conventional-changelog-cli": "^5.0.0",
     "jsdom": "^25.0.0",
     "oxlint": "^1.77.0",
     "prettier": "^3.6.0",
