@@ -17,7 +17,12 @@ A Bitwarden quick-fill menu that appears near the cursor on Windows. Deskwarden 
 ## Prerequisites
 
 - Windows 10/11
-- **Bitwarden CLI installed** (`bw --version` works) — via `winget install Bitwarden.CLI`, `choco install bitwarden-cli`, or the npm global package.
+- **Bitwarden CLI installed** (`bw --version` works). Any one method is enough, none needs admin rights:
+  - `npm install -g @bitwarden/cli` (needs Node.js) — the most reliable; works from any shell.
+  - `winget install Bitwarden.CLI` — run it in a **non-administrator** terminal: the package is user-scoped and an elevated winget refuses it ("The requested operation is not permitted from an administrator context"). If winget keeps failing, use npm.
+  - `choco install bitwarden-cli`, `scoop install bitwarden-cli`, or the official `bw-windows-*.zip` from the [Bitwarden clients releases](https://github.com/bitwarden/clients/releases).
+  - Installed somewhere unusual? Set `[vault] bw_path` in `%APPDATA%\deskwarden\deskwarden.toml`, or the `DESKWARDEN_BW_PATH` environment variable. The login screen's **environment check** shows which `bw` was found, which server it talks to, whether that server is reachable, its certificate trusted and its clock in sync — and offers the install commands that work on this machine.
+- **Self-hosted server (Vaultwarden) on a private CA?** Put the CA's PEM path in `[vault] ca_cert_path` (or set `DESKWARDEN_CA_CERT`): it is injected into every `bw` run and into the diagnostics probe, so no TLS verification has to be disabled.
 - Node.js 22+, pnpm 11+
 - Rust toolchain (for Tauri)
 
@@ -44,6 +49,10 @@ pnpm test:rust         # cargo test (src-tauri crate)
 pnpm test:all          # pnpm test && pnpm test:rust
 
 pnpm tauri build       # Production desktop installer (NSIS)
+
+./scripts/e2e.ps1 up    # Local end-to-end stack: Vaultwarden (HTTPS, private CA) + Mailpit + seeding
+./scripts/e2e.ps1 test  # Live cargo e2e: vault round trip, authenticator + e-mail two-step via Mailpit
+./scripts/e2e.ps1 launch # Installed Deskwarden pointed at the stack (see e2e/README.md)
 
 pnpm lint              # oxlint (frontend)
 pnpm format            # prettier --write
@@ -79,6 +88,7 @@ src/                    React 19 frontend (Vite, Tailwind v4, base-ui)
   components/ui/        base-ui primitives
   lib/                  state, i18n, errors, utils
   locales/              en / zh translation namespaces
+e2e/                   docker compose stack for real end-to-end runs (Vaultwarden, Mailpit, Caddy, seeder)
 specs/deskwarden/       Authoritative design specifications (read these first)
 docs/archive/           Archived DropVoice-era documentation (reference only)
 ```

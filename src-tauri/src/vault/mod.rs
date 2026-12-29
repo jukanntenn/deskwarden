@@ -2,6 +2,7 @@
 
 pub mod cache;
 pub mod cli;
+pub mod diagnose;
 pub mod models;
 pub mod session;
 

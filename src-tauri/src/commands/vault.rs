@@ -6,10 +6,10 @@
 
 use tauri::{AppHandle, Manager};
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::secrets::zero::Zeroizing;
 use crate::vault::{
-    cache, cli, emit_state_changed,
+    cache, cli, diagnose, emit_state_changed,
     models::{CipherSummary, VaultState, VaultStatus},
 };
 
@@ -69,6 +69,54 @@ pub async fn vault_status(app: AppHandle) -> AppResult<VaultStatus> {
         cli::status(&bw).await
     })
     .await
+}
+
+/// Environment report for the login screen: which `bw` was found, which
+/// server it talks to, whether that server answers, whether its certificate
+/// is trusted and how far its clock is from this machine.
+#[tauri::command]
+pub async fn vault_diagnose(
+    state: tauri::State<'_, std::sync::Mutex<crate::config::DeskwardenConfig>>,
+) -> AppResult<diagnose::VaultDiagnostics> {
+    let (bw_override, ca) = {
+        let cfg = state.lock().expect("config mutex poisoned");
+        let bw_override =
+            (!cfg.vault.bw_path.is_empty()).then(|| std::path::PathBuf::from(&cfg.vault.bw_path));
+        (bw_override, cfg.effective_ca_cert_path())
+    };
+    Ok(diagnose::diagnose(bw_override, ca).await)
+}
+
+/// Point the CLI at a server (`bw config server <url>`): the in-app way to
+/// fix a profile that was never configured (cloud default) or configured
+/// with the wrong URL. Returns the status after the switch so the caller can
+/// re-render without a second round trip. Refused with
+/// `VAULT_SERVER_CHANGE_NEEDS_LOGOUT` while an account is still logged in.
+#[tauri::command]
+pub async fn vault_set_server(app: AppHandle, url: String) -> AppResult<VaultStatus> {
+    let url = normalize_server_url(&url)?;
+    let bw = bw_path(&app)?;
+    cli::config_server(&bw, &url).await?;
+    cli::status(&bw).await
+}
+
+/// Validate a user-entered server URL: http(s) only, a host, no trailing
+/// slash, no path/query (the CLI concatenates `/api/...` itself).
+fn normalize_server_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim();
+    let parsed = reqwest::Url::parse(trimmed).map_err(|_| AppError::ConfigInvalidServerUrl {
+        url: trimmed.to_string(),
+    })?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err(AppError::ConfigInvalidServerUrl {
+            url: trimmed.to_string(),
+        });
+    }
+    let mut url = parsed;
+    url.set_path("");
+    url.set_query(None);
+    url.set_fragment(None);
+    Ok(url.as_str().trim_end_matches('/').to_string())
 }
 
 /// Log in, optionally answering a two-step challenge.

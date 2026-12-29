@@ -5,7 +5,9 @@ import { Info, RefreshCw } from 'lucide-react';
 
 import { settingsGet, settingsUpdate } from '../lib/settings';
 import { useErrorHandler } from '../lib/errors/useErrorHandler';
+import { useVaultDiagnostics } from '../lib/useVaultDiagnostics';
 import type { Settings } from '../lib/types';
+import { EnvironmentPanel } from './EnvironmentPanel';
 import { SelectField as Select } from '../components/ui/select';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
@@ -18,6 +20,7 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
+  const { diagnosis, loading: diagnosing, retest } = useVaultDiagnostics();
 
   useEffect(() => {
     settingsGet().then(setSettings).catch(handleError);
@@ -133,6 +136,19 @@ export function SettingsPage() {
 
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       <ManualUpdateDialog open={updateOpen} onOpenChange={setUpdateOpen} />
+      <details className="rounded-[var(--radius)] border border-[var(--color-border)] p-3">
+        <summary className="cursor-pointer text-sm font-medium select-none">
+          {t('vault:diag.title')}
+        </summary>
+        <div className="mt-3">
+          <EnvironmentPanel
+            diagnosis={diagnosis}
+            loading={diagnosing}
+            compact
+            onRetest={() => void retest()}
+          />
+        </div>
+      </details>
     </div>
   );
 }

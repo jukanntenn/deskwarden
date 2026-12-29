@@ -52,6 +52,23 @@ Generated files (`pnpm-lock.yaml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf
 pnpm tauri build       # Production desktop installer (NSIS)
 ```
 
+### End-to-end (real server, real mail)
+
+`e2e/` holds a docker compose stack (Vaultwarden behind Caddy HTTPS with a persistent private CA, Mailpit for the e-mail two-step codes, an API seeder for accounts/items/2FA, a chrony clock-keeper). `scripts/e2e.ps1` drives it; every action is idempotent.
+
+```bash
+./scripts/e2e.ps1 up        # compose up --build + wait ready + export CA to .local/e2e/ca/root.crt
+./scripts/e2e.ps1 trust-ca  # once: install the CA into CurrentUser\Root
+./scripts/e2e.ps1 test      # cargo e2e_vault / e2e_two_factor / e2e_email_two_factor (--ignored), env from e2e/seed/accounts.json
+./scripts/e2e.ps1 build     # pnpm tauri build
+./scripts/e2e.ps1 install   # silent per-user NSIS install
+./scripts/e2e.ps1 launch    # installed app, pointed at the stack via DESKWARDEN_BW_PATH=<wrapper> + DESKWARDEN_CA_CERT
+./scripts/e2e.ps1 doctor    # Docker backend (Hyper-V vs WSL2), ports, bw/node, drift, CA trust
+./scripts/e2e.ps1 hyperv    # switch Docker Desktop to Hyper-V (needs the Containers Windows feature + reboot)
+```
+
+Live e2e tests are opt-in (`#[ignore]`); `scripts/e2e.ps1 test` sets `DESKWARDEN_E2E=1`, the server/CA env and the seeded credentials. Never point them at a real vault. See `e2e/README.md`.
+
 ### Release
 
 Full procedure: `RELEASE.md` (spec) and `skills/releasing/SKILL.md` (agent runbook).
@@ -71,7 +88,7 @@ git push origin main --follow-tags
 
 ### Scripts
 
-`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `ensure_frontend_dist.py` (creates the `dist/` placeholder `tauri::generate_context!()` needs; called by the `frontend-dist-placeholder` prek hook), `release.py` (the release flow above).
+`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `ensure_frontend_dist.py` (creates the `dist/` placeholder `tauri::generate_context!()` needs; called by the `frontend-dist-placeholder` prek hook), `release.py` (the release flow above). Windows-only orchestration is PowerShell: `local-ci.ps1` (local Actions validation), `e2e.ps1` (the end-to-end stack).
 
 ## Project Structure
 
@@ -83,7 +100,8 @@ src-tauri/src/
   hardening.rs            secmem-proc process hardening (hardening feature gate)
   i18n.rs                 Backend i18n (tray menu translations)
   vault/                  Cipher domain (spec 03, 07)
-    cli.rs                bw.exe thin wrapper (status/login/unlock/lock/logout/sync/list/get)
+    cli.rs                bw.exe thin wrapper (status/login/unlock/lock/logout/sync/list/get, failure classification, CA injection)
+    diagnose.rs           Environment report: which bw, which server, reachable / trusted / clock skew
     session.rs            Session key lifecycle (DPAPI-wrapped, BW_SESSION env injection)
     models.rs             CipherResponse / LoginResponse / CipherSummary (passwords stripped)
     cache.rs              Vault summary cache + warmup-after-unlock
@@ -115,12 +133,13 @@ src-tauri/src/
     updater.rs            updater_check / updater_install / updater_relaunch
 src/
   main.tsx                Entry: routes OverlayApp / App by window.location.hash
-  app/                    Main window UI (login / unlock / settings)
+  app/                    Main window UI (login / unlock / settings, environment check + CLI install guide)
   overlay/                Overlay UI (search, list, status, filling progress)
   components/ui/          base-ui primitives (button/input/dialog/tooltip/switch/select/progress/alert)
   lib/                    state, i18n, settings, errors, utils
   locales/{en,zh}/        i18n resources (common/vault/errors/settings namespaces)
   styles/                 theme.css (Tailwind v4 @theme) + index.css
+e2e/                     docker compose stack for real end-to-end runs (Vaultwarden, Mailpit, Caddy, seeder, timesync)
 specs/deskwarden/         Authoritative specifications (read first)
 docs/archive/             Archived DropVoice documentation (reference only)
 site/                     Marketing site (pnpm workspace member; own prek.toml)
@@ -143,6 +162,13 @@ prek.toml                 Quality-gate single source of truth (workspace root)
 - **Node** >=22, **pnpm** >=11 (packageManager pnpm@11.0.0)
 
 > Note: `framer-motion ^13` in spec 02 does not exist on npm (only an alpha; the library was renamed to `motion`). Deskwarden uses the `motion` package instead. `keyring`'s `windows-native` feature flag named in spec 02 does not exist; the default `v1` feature already enables the Windows backend. See `docs/` deviation notes.
+
+## Error surfacing rules (spec 08)
+
+- Every new failure mode gets its own `AppError` variant + SCREAMING_SNAKE code + suggestion key + en/zh copy in `src/locales/*/vault.json` / `errors.json`; never widen `VAULT_CLI_ERROR`.
+- Classify by stable structure (envelope `errorCode`, `FetchError: request to <url> failed, reason: <node code>`, quoted server time), never by localized prose; raw CLI messages never reach `AppError` context or logs.
+- Transport failures → `VaultServerUnreachable { url, reason }`, certificate failures → `VaultServerTlsRejected { url }`, a rejected TOTP with a drifted server clock → `VaultClockSkew { skew_seconds }`.
+- The npm shim and the official `bw.exe` are Node bundles: private CAs are trusted through `NODE_EXTRA_CA_CERTS` (set from `[vault] ca_cert_path` / `DESKWARDEN_CA_CERT` in `vault::cli::bw_command`), never by disabling verification.
 
 ## Code Style
 

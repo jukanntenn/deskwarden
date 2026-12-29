@@ -11,6 +11,8 @@ import { SettingsPage } from './app/SettingsPage';
 import { UnlockForm } from './app/UnlockForm';
 import { vaultStatus } from './lib/settings';
 import { setLanguage } from './lib/i18n';
+import { useVaultDiagnostics } from './lib/useVaultDiagnostics';
+import { EnvironmentPanel } from './app/EnvironmentPanel';
 import type { VaultState } from './lib/types';
 
 type View = 'login' | 'unlock' | 'settings';
@@ -25,18 +27,25 @@ export default function App() {
   const { i18n } = useTranslation();
   const [view, setView] = useState<View>('login');
   const [loading, setLoading] = useState(true);
+  const [statusTick, setStatusTick] = useState(0);
   const [lang, setLang] = useState<'en' | 'zh'>(
     ((i18n.language || 'en').slice(0, 2) as 'en' | 'zh') || 'en'
   );
 
-  // Initial status probe + subscribe to state changes (spec 07 §3.6).
+  // Status probe + subscribe to state changes (spec 07 §3.6). `statusTick`
+  // re-runs the probe after the server address changed from the diagnostics
+  // panel; a failing probe (CLI missing) just lands on the login view, where
+  // the environment panel explains what is wrong.
   useEffect(() => {
     vaultStatus()
       .then((s) => {
         setView(viewForState(s.state));
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        setView(viewForState('unauthenticated'));
+        setLoading(false);
+      });
 
     const unlistenP = listen<{ state: VaultState }>('vault:state-changed', (event) => {
       setView(viewForState(event.payload.state));
@@ -44,7 +53,13 @@ export default function App() {
     return () => {
       unlistenP.then((fn) => fn()).catch(() => {});
     };
-  }, []);
+  }, [statusTick]);
+
+  const { diagnosis, loading: diagnosing, retest } = useVaultDiagnostics(view === 'login');
+  const afterServerChanged = () => {
+    setStatusTick((n) => n + 1);
+    void retest();
+  };
 
   const handleLanguageChange = (next: 'en' | 'zh') => {
     setLang(next);
@@ -65,7 +80,15 @@ export default function App() {
       <Toaster position="top-center" />
       <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-foreground)]">
         <Header showLanguageSwitch currentLanguage={lang} onLanguageChange={handleLanguageChange} />
-        <main className="mx-auto max-w-xl p-6">
+        <main className="mx-auto flex max-w-xl flex-col gap-5 p-6">
+          {view === 'login' && (
+            <EnvironmentPanel
+              diagnosis={diagnosis}
+              loading={diagnosing}
+              onRetest={() => void retest()}
+              onServerChanged={afterServerChanged}
+            />
+          )}
           {view === 'login' && <LoginForm onSuccess={() => setView('settings')} />}
           {view === 'unlock' && <UnlockForm onSuccess={() => setView('settings')} />}
           {view === 'settings' && <SettingsPage />}

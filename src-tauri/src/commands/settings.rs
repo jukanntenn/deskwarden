@@ -176,8 +176,13 @@ pub async fn config_reload(
 ) -> AppResult<()> {
     crate::telemetry::run_command("config_reload", async {
         let new_config = crate::config::DeskwardenConfig::load()?;
+        let ca = new_config.effective_ca_cert_path();
         let mut guard = state.lock().expect("config mutex poisoned");
         *guard = new_config;
+        drop(guard);
+        // The CA bundle is read on every spawn path, so a reload picks the new
+        // one up without a restart.
+        crate::vault::cli::set_ca_cert(ca);
         tracing::info!("config reloaded from disk");
         Ok(())
     })
