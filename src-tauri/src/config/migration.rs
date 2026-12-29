@@ -1,4 +1,4 @@
-//! Config version migration (spec 09 §5.3).
+//! Config version migration.
 //!
 //! Each arm upgrades `meta.config_version` from N to N+1. Unknown future
 //! versions fall back to defaults with a warning (the on-disk file is left

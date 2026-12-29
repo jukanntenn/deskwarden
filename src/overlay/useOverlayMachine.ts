@@ -1,6 +1,6 @@
 import { useReducer } from 'react';
 
-/** Overlay lifecycle states (spec 07 §5.7). */
+/** Overlay lifecycle states. */
 export type OverlayState =
   'hidden' | 'summoning' | 'visible' | 'searching' | 'selecting' | 'injecting';
 
@@ -14,7 +14,7 @@ export type OverlayAction =
   | { type: 'HIDE' };
 
 /**
- * Pure reducer — no timers/side effects (spec 07 §5.7). Timer-driven
+ * Pure reducer — no timers/side effects. Timer-driven
  * transitions are dispatched from the hook.
  */
 export function overlayReducer(state: OverlayState, action: OverlayAction): OverlayState {

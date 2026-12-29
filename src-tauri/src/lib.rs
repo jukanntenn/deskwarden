@@ -2,9 +2,9 @@
 //!
 //! Modules are organized by Bitwarden domain (`vault`, `secrets`, `autofill`,
 //! `overlay`, `hotkey`, `tray`, `config`, `telemetry`, `commands`). See
-//! `specs/deskwarden/` for the authoritative design.
+//! `specs/deskwarden/architecture.md` for the authoritative design.
 //!
-//! Startup sequence (spec 15 §3.1):
+//! Startup sequence:
 //! 1. Load + migrate + validate config (`DeskwardenConfig::load` does all
 //!    three; logging needs the resolved log dir first).
 //! 2. Create the log dir, then `init_logging` + expired-log cleanup.
@@ -116,7 +116,7 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
-            // Overlay loses focus → hide (spec 05 §3.4).
+            // Overlay loses focus → hide.
             if let WindowEvent::Focused(false) = event {
                 if window.label() == crate::overlay::OVERLAY_LABEL {
                     if crate::overlay::in_summon_grace() {

@@ -1,4 +1,4 @@
-//! Configuration management (spec 09).
+//! Configuration management.
 //!
 //! Two layers:
 //! - **TOML** (`%APPDATA%\deskwarden\deskwarden.toml`): power-user editable,
@@ -9,7 +9,7 @@
 //!   `commands/settings.rs`.
 //!
 //! Overlapping keys (e.g. `auto_lock`) take the store value over the TOML
-//! default. No secrets are stored in either layer (spec 09 §3.3) — the session
+//! default. No secrets are stored in either layer — the session
 //! key lives only in process memory (`vault::session`).
 
 pub mod migration;
@@ -66,10 +66,10 @@ impl Default for MetaConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultConfig {
-    /// Override path to `bw.exe`. Empty = auto-detect (see spec 03 §3.3).
+    /// Override path to `bw.exe`. Empty = auto-detect.
     #[serde(default)]
     pub bw_path: String,
-    /// Vault summary cache TTL in seconds (spec 07 §3.2).
+    /// Vault summary cache TTL in seconds.
     #[serde(default = "default_list_cache_ttl")]
     pub list_cache_ttl_seconds: u64,
 }
@@ -81,7 +81,7 @@ fn default_list_cache_ttl() -> u64 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecurityConfig {
     /// Default auto-lock policy if the store doesn't override it.
-    /// One of: `on_app_exit` | `on_idle` | `never` (spec 04 §3.8).
+    /// One of: `on_app_exit` | `on_idle` | `never`.
     #[serde(default = "default_auto_lock")]
     pub default_auto_lock: String,
 }
@@ -118,7 +118,7 @@ pub struct UpdaterConfig {
     pub enabled: bool,
     #[serde(default = "default_check_interval")]
     pub check_interval_hours: u64,
-    /// Empty = use GitHub Releases `latest.json` (spec 12 §3.4).
+    /// Empty = use GitHub Releases `latest.json`.
     #[serde(default)]
     pub endpoint: String,
 }
@@ -193,7 +193,7 @@ impl DeskwardenConfig {
     }
 
     /// Load the TOML, migrating + validating. Creates a default file if none
-    /// exists (spec 09 §3.5, acceptance: "TOML 不存在时自动创建默认").
+    /// exists.
     pub fn load() -> AppResult<Self> {
         let path = Self::config_path()?;
         if !path.exists() {
@@ -229,8 +229,8 @@ impl DeskwardenConfig {
         Ok(())
     }
 
-    /// Validate values; on failure fall back to defaults with a warning log
-    /// (spec 09 §3.5, acceptance: "非法 → 默认值 + warn 日志").
+    /// Validate values and log a warning for out-of-range or unknown ones;
+    /// values are not rewritten.
     pub fn validate(&self) -> AppResult<()> {
         // log_level must be a known tracing level.
         let lvl = self.telemetry.log_level.to_lowercase();
@@ -257,8 +257,7 @@ impl DeskwardenConfig {
     }
 
     /// Absolute log directory: `%LOCALAPPDATA%\deskwarden\<log_dir>`.
-    /// (Config in APPDATA so it roams; logs in LOCALAPPDATA so they don't —
-    /// spec 09 §5.5.)
+    /// (Config in APPDATA so it roams; logs in LOCALAPPDATA so they don't.)
     pub fn log_dir_absolute(&self) -> AppResult<PathBuf> {
         let local = dirs::data_local_dir().ok_or(AppError::Internal)?;
         Ok(local.join("deskwarden").join(&self.telemetry.log_dir))

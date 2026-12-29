@@ -1,4 +1,4 @@
-//! Bitwarden session key lifecycle (spec 03 §5.2, 04 §5.2).
+//! Bitwarden session key lifecycle.
 //!
 //! The session key is the master credential for the vault in the CLI wrapper
 //! model: combined with the on-disk `__PROTECTED__<userId>_user_auto` entry,
@@ -6,12 +6,12 @@
 //! `apps/cli/src/platform/services/node-env-secure-storage.service.ts`). It is
 //! therefore held only in this process's memory, DPAPI-wrapped, and never
 //! persisted to disk or the Credential Manager. Restarting the app loses it,
-//! forcing a fresh master-password unlock (spec 04 §3.2).
+//! forcing a fresh master-password unlock.
 //!
 //! # Injection
 //! When spawning `bw.exe`, the key is passed via the `BW_SESSION` environment
 //! variable — never the `--session` CLI flag, which leaks it into the process
-//! list (spec 03 §3.2).
+//! list.
 
 use std::sync::Mutex;
 
@@ -64,7 +64,7 @@ pub fn expose() -> AppResult<Option<Zeroizing<String>>> {
 
 /// Returns `true` iff a session key is currently held (vault unlocked).
 ///
-/// Cheap in-process check used by the hotkey handler (spec 05 §3.2) without
+/// Cheap in-process check used by the hotkey handler without
 /// spawning `bw.exe`. NOTE: this reflects only this process's view; if the
 /// vault is locked out-of-band (another client) the key may be stale.
 pub fn is_set() -> bool {

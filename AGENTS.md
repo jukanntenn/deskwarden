@@ -9,8 +9,7 @@ Deskwarden is a Bitwarden quick-fill menu that appears near the cursor on Window
 
 - **`src-tauri/`** — Rust backend (Tauri 2), organized by domain: `vault/` (bw.exe wrapper + cipher models + cache), `secrets/` (DPAPI-wrapped secrets + zeroize), `autofill/` (Win32 `SendInput` injection), `overlay/`, `hotkey/`, `tray/`, `config/`, `telemetry/`, `commands/`. Every Bitwarden operation spawns a short-lived `bw.exe` process; decrypted vault data lives only inside that process.
 - **`src/`** — React 19 frontend (Vite 8, Tailwind CSS 4, @base-ui/react). Split into `app/` (main window: login/unlock/settings) and `overlay/` (cursor-anchored quick-fill menu), sharing `components/ui/`, `lib/`, and `locales/`.
-- **`specs/deskwarden/`** — Authoritative design specifications (18 files). Start with `00-introduction.md` and `16-decision-log.md`.
-- **`docs/archive/`** — Archived DropVoice-era documentation (reference only).
+- **`specs/deskwarden/`** — Design documentation: `architecture.md`, `subsystems/` (per-domain reference), `decisions/` (decision records). Start with `specs/deskwarden/README.md`; follow `specs/deskwarden/AGENTS.md` when editing docs (word budgets are enforced by `scripts/check_doc_budget.py`).
 
 ## Commands
 
@@ -29,7 +28,7 @@ Everything CI runs is declared in the prek workspace configs (`prek.toml` + `sit
 
 - **fmt** — mutating fixers, auto-fix everything fixable: builtin whitespace/EOF/line-ending fixers, prettier, `oxlint --fix`, `cargo fmt`
 - **lint** — read-only fast gates: oxlint, `tsc --noEmit`, `cargo clippy -D warnings`, site typecheck
-- **check** — verification: read-only builtins, actionlint, lockfile freshness (`pnpm install --frozen-lockfile`, `cargo metadata --locked`), version three-way sync, AGENTS/CLAUDE sync. Slow checks (vitest, cargo test, site build) run on the **pre-push** stage.
+- **check** — verification: read-only builtins, actionlint, lockfile freshness (`pnpm install --frozen-lockfile`, `cargo metadata --locked`), version three-way sync, AGENTS/CLAUDE sync, design-doc word budgets. Slow checks (vitest, cargo test, site build) run on the **pre-push** stage.
 
 ```bash
 prek install                            # once per clone (pre-commit + pre-push + commit-msg hooks)
@@ -71,7 +70,7 @@ git push origin main --follow-tags
 
 ### Scripts
 
-`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `ensure_frontend_dist.py` (creates the `dist/` placeholder `tauri::generate_context!()` needs; called by the `frontend-dist-placeholder` prek hook), `release.py` (the release flow above).
+`scripts/` are Python by default (cross-platform): `sync-agents.py` (AGENTS/CLAUDE sync check), `sync_version.py` (three-way version sync; `--check` is used by prek), `ensure_frontend_dist.py` (creates the `dist/` placeholder `tauri::generate_context!()` needs; called by the `frontend-dist-placeholder` prek hook), `check_doc_budget.py` (design-doc word budgets; called by the `doc-budget` prek hook), `release.py` (the release flow above).
 
 ## Project Structure
 
@@ -82,27 +81,27 @@ src-tauri/src/
   error.rs                Unified AppError + AppResult (thiserror, manual serde)
   hardening.rs            secmem-proc process hardening (hardening feature gate)
   i18n.rs                 Backend i18n (tray menu translations)
-  vault/                  Cipher domain (spec 03, 07)
+  vault/                  Cipher domain (see specs/deskwarden/subsystems/vault.md)
     cli.rs                bw.exe thin wrapper (status/login/unlock/lock/logout/sync/list/get)
     session.rs            Session key lifecycle (DPAPI-wrapped, BW_SESSION env injection)
     models.rs             CipherResponse / LoginResponse / CipherSummary (passwords stripped)
     cache.rs              Vault summary cache + warmup-after-unlock
-  secrets/                Secret protection layer (spec 04)
+  secrets/                Secret protection layer (see specs/deskwarden/subsystems/security.md)
     secret.rs             SecretString / SecretBytes (DPAPI CryptProtectMemory-wrapped)
     zero.rs               zeroize helpers
-  autofill/               Fill injection (spec 06)
+  autofill/               Fill injection (see specs/deskwarden/subsystems/autofill.md)
     mod.rs                inject_action top-level interface
     sequence.rs           AutofillAction enum (Username / Password / UsernameThenPassword)
     injector.rs           Win32 SendInput (UTF-16 + batched, mirrors official autotype)
-  overlay/                Overlay window management (spec 05)
+  overlay/                Overlay window management (see specs/deskwarden/subsystems/overlay.md)
     mod.rs                summon / hide / toggle
     position.rs           Pure fn compute_popup_position (unit-testable)
   hotkey/mod.rs           Global shortcut register/reregister
   tray/mod.rs             System tray icon + i18n menu
-  config/                 Config management (spec 09)
+  config/                 Config management (see specs/deskwarden/subsystems/config.md)
     mod.rs                DeskwardenConfig + load/save/default + validate
     migration.rs          Version migration
-  telemetry/              Observability/logging (spec 11)
+  telemetry/              Observability/logging (see specs/deskwarden/subsystems/telemetry.md)
     logging.rs            Dual-layer (stdout + JSON file, daily rotation)
     redact.rs             Sensitive-field redacting FormatFields
     metrics.rs            AtomicU64 business counters
@@ -121,8 +120,7 @@ src/
   lib/                    state, i18n, settings, errors, utils
   locales/{en,zh}/        i18n resources (common/vault/errors/settings namespaces)
   styles/                 theme.css (Tailwind v4 @theme) + index.css
-specs/deskwarden/         Authoritative specifications (read first)
-docs/archive/             Archived DropVoice documentation (reference only)
+specs/deskwarden/         Design documentation (architecture, subsystems, decisions)
 site/                     Marketing site (pnpm workspace member; own prek.toml)
 scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / release) + local-ci.ps1 (local Actions validation)
 skills/releasing/          Release runbook for AI agents (SKILL.md)
@@ -130,19 +128,17 @@ prek.toml                 Quality-gate single source of truth (workspace root)
 .claude/ .zcode/ .codex/ .opencode/   AI tool hooks (thin prek adapters)
 ```
 
-### Tech stack (exact versions — see specs/deskwarden/02-tech-stack.md)
+### Tech stack (exact versions live in `package.json` and `src-tauri/Cargo.toml`)
 
 - **React** 19, **TypeScript** ^6, **Vite** ^8, **@base-ui/react** ^1.7, **Tailwind CSS** ^4
 - **Tauri** 2.11 (CLI ^2, plugins: global-shortcut / store / autostart / updater ^2)
 - **Rust** edition 2021
 - **tokio** 1 (process), **thiserror** 2, **anyhow** 1, **serde** 1, **tracing** 0.1 + tracing-subscriber + tracing-appender
-- **toml** 0.8, **dirs** 6, **keyring** 4 (Credential Manager via default `v1` feature), **zeroize** 1, **chrono** 0.4
+- **toml** 0.8, **dirs** 6, **zeroize** 1, **chrono** 0.4
 - **windows** 0.62 (DPAPI + SendInput + windowing), **secmem-proc** 0.3 (optional `hardening` feature), **mockall** 0.15
 - **jotai** 2, **@tanstack/react-query** 5, **react-hook-form** 7 + zod 4, **i18next** + react-i18next, **sonner**, **motion**, **lucide-react**
 - **oxlint** ^1.77, **prettier** 3.6, **vitest** 4, **prek** >=0.4, **commitlint** 19
 - **Node** >=22, **pnpm** >=11 (packageManager pnpm@11.0.0)
-
-> Note: `framer-motion ^13` in spec 02 does not exist on npm (only an alpha; the library was renamed to `motion`). Deskwarden uses the `motion` package instead. `keyring`'s `windows-native` feature flag named in spec 02 does not exist; the default `v1` feature already enables the Windows backend. See `docs/` deviation notes.
 
 ## Code Style
 

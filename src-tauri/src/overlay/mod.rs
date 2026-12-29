@@ -1,11 +1,10 @@
-//! Overlay window summon / hide / toggle (spec 05 §3.2, §5.2).
+//! Overlay window summon / hide / toggle.
 //!
 //! All geometry is computed in Rust (physical pixels); the webview only
 //! renders the inner UI. Summon flow:
 //! 1. Check the in-process session is set (vault unlocked). If not, surface
-//!    the main window's unlock view instead of the overlay (spec 05 §3.3).
-//! 2. Capture the foreground window handle for focus restoration on inject
-//!    (spec 06 §5.5).
+//!    the main window's unlock view instead of the overlay.
+//! 2. Capture the foreground window handle for focus restoration on inject.
 //! 3. Resolve the popup anchor: the focused input's caret when available,
 //!    cascading UIA `TextPattern` → `GetGUIThreadInfo` → mouse cursor
 //!    ([`caret::resolve_caret`]). The mouse fallback always succeeds, so the
@@ -97,7 +96,7 @@ pub struct OpenedPayload {
 }
 
 /// Build a [`WorkArea`] from a Tauri `Monitor`. Prefers the monitor's
-/// `work_area()` (taskbar excluded, spec 05 §5.6); falls back to the full
+/// `work_area()`; falls back to the full
 /// monitor rect (`position()` + `size()`).
 fn monitor_work_area(monitor: &tauri::Monitor) -> WorkArea {
     let wa = monitor.work_area();
@@ -111,7 +110,7 @@ fn monitor_work_area(monitor: &tauri::Monitor) -> WorkArea {
 
 /// Resolve the overlay size from the user-configurable store settings
 /// (`overlay_width` / `overlay_height`), falling back to the defaults that
-/// match the window's nominal geometry in `tauri.conf.json` (spec 09 §5.2).
+/// match the window's nominal geometry in `tauri.conf.json`.
 fn overlay_size(app: &AppHandle) -> PopupSize {
     use tauri_plugin_store::StoreExt;
 
@@ -144,8 +143,7 @@ fn overlay_size(app: &AppHandle) -> PopupSize {
 }
 
 /// Show the overlay near the cursor. Returns early with `Ok(())` (no overlay)
-/// if the vault is not unlocked, surfacing the main window instead (spec 05
-/// §3.3).
+/// if the vault is not unlocked, surfacing the main window instead.
 pub fn summon(app: &AppHandle) -> AppResult<()> {
     // 1. Unlock gate (in-process session check — no bw spawn).
     if !session::is_set() {
@@ -156,8 +154,8 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
         return Ok(());
     }
 
-    // 2. Capture the foreground window + its input caret (injection target
-    //    and popup anchor, spec 06 §5.5).
+    // 2. Capture the foreground window (injection target for focus restore)
+    //    and resolve the caret anchor.
     let started = std::time::Instant::now();
     saved_hwnd::save();
 
@@ -194,13 +192,13 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     // Focusing the top-level window is not enough: the WebView2 controller
     // keeps its own keyboard focus, so the user's keystrokes (search query,
     // ↑↓/Enter) would never reach the overlay UI. Move the focus into the
-    // webview itself (spec 05 §3.2 step 6, spec 10 §3.4 auto-focus).
+    // webview itself.
     let webview: &tauri::Webview = AsRef::<tauri::Webview>::as_ref(&overlay);
     let _ = webview.set_focus();
 
     // 7. Notify the frontend.
     let _ = overlay.emit("overlay:opened", OpenedPayload { direction });
-    // The hotkey path is the product's core latency promise (spec 05 §3.5):
+    // The hotkey path is the product's core latency promise:
     // the popup must appear within 100 ms. `caret_ms` isolates the UIA
     // cascade, the rest is geometry + show.
     tracing::info!(
@@ -211,8 +209,7 @@ pub fn summon(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
-/// Resolve the work area of the monitor under the cursor, with fallbacks
-/// (spec 05 §5.7).
+/// Resolve the work area of the monitor under the cursor, with fallbacks.
 fn resolve_workarea(overlay: &tauri::WebviewWindow, cursor: Option<PhysicalCursor>) -> WorkArea {
     // Try the monitor under the cursor first.
     if let Some(c) = cursor {

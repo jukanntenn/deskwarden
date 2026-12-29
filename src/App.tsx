@@ -29,7 +29,7 @@ export default function App() {
     ((i18n.language || 'en').slice(0, 2) as 'en' | 'zh') || 'en'
   );
 
-  // Initial status probe + subscribe to state changes (spec 07 §3.6).
+  // Initial status probe + subscribe to state changes.
   useEffect(() => {
     vaultStatus()
       .then((s) => {

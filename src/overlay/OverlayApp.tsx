@@ -37,7 +37,7 @@ export function OverlayApp() {
   });
 
   // The list the user actually sees: the raw cache filtered by the query.
-  // Keyboard navigation and Enter operate on this order (spec 07 §3.4).
+  // Keyboard navigation and Enter operate on this order.
   const filtered = useMemo(() => filterItems(items, query), [items, query]);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function OverlayApp() {
       setQuery('');
       setSelected(0);
       // Re-focus the search box: the window is reused across summons and the
-      // input does not keep focus while the overlay is hidden (spec 10 §3.4).
+      // input does not keep focus while the overlay is hidden.
       setFocusSignal((n) => n + 1);
       // Always refresh on summon: the hidden webview may have been mounted
       // before unlock (when the list is served empty), so an event-driven
@@ -110,7 +110,7 @@ export function OverlayApp() {
         // foreground returns to the target input), resolves the action's
         // fields, and types. Keeping the overlay visible during the bw get
         // lets the progress bar render and any error toast stay on screen —
-        // the backend owns the hide/inject ordering (spec 06 §3.4).
+        // the backend owns the hide/inject ordering.
         await autofillInject(item.id, action);
       } catch (e) {
         handleError(e);
@@ -153,7 +153,7 @@ export function OverlayApp() {
 
   // The overlay is only ever summoned when the vault is unlocked (the Rust
   // summon flow checks `session::is_set()` and bails to the unlock screen
-  // otherwise — spec 05 §3.3). So `unlocked` is the only reachable status
+  // otherwise). So `unlocked` is the only reachable status
   // here; there is no need to subscribe to `vault:state-changed` from the
   // overlay window.
   return (

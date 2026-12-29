@@ -11,7 +11,7 @@ interface HeaderProps {
   currentLanguage?: 'en' | 'zh';
 }
 
-/** App header: logo + name + language switch (spec 10 §3.4). */
+/** App header: logo + name + language switch. */
 export function Header({ showLanguageSwitch, onLanguageChange, currentLanguage }: HeaderProps) {
   const { t } = useTranslation();
   return (

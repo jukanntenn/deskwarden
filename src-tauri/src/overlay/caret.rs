@@ -1,5 +1,5 @@
 //! Resolve the screen position of the focused input's caret — the anchor for
-//! the overlay popup (spec 05 §5.5, spec 06 §5.5).
+//! the overlay popup.
 //!
 //! No single Win32 API reliably reports the caret across every text stack:
 //! - `GetGUIThreadInfo` + `rcCaret` works for classic Win32 Edit controls but
@@ -12,10 +12,8 @@
 //!
 //! So we cascade: UIA first (covers the stacks `rcCaret` cannot see),
 //! `GetGUIThreadInfo` next (covers the classic Win32 stacks cheaply), then the
-//! mouse cursor as the final fallback. See the decision log (spec 16) for the
-//! evidence base — notably the Windows Terminal issue confirming `rcCaret`
-//! failure there (microsoft/terminal#6805) and the UIA TextPattern support
-//! confirmation (microsoft/terminal#634).
+//! mouse cursor as the final fallback. The cascade is described in
+//! `specs/deskwarden/subsystems/overlay.md`.
 
 use crate::overlay::position::PhysicalCursor;
 

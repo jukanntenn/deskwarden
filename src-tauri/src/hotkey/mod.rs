@@ -1,4 +1,4 @@
-//! Global shortcut registration (spec 05 §3.5).
+//! Global shortcut registration.
 //!
 //! The overlay hotkey is configurable (stored in the settings store). Default
 //! is `Ctrl+Alt+\`. Re-registration unregisters the old combo first.
@@ -15,7 +15,7 @@ pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+\\";
 /// The hotkey that is actually in force: the stored value, or the default
 /// when nothing was persisted yet. Both the registration path and the
 /// settings read-back use it, so the UI always shows the combo that is
-/// really active (spec 09 §5.2).
+/// really active.
 pub fn effective_hotkey(stored: Option<&str>) -> String {
     stored
         .map(String::from)

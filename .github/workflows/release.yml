@@ -30,10 +30,9 @@ jobs:
 
       # Strict semver gate + consistency gate: the tag must be v-prefixed
       # semver AND equal the version in package.json / Cargo.toml /
-      # tauri.conf.json (spec 12 section 3.5 three-way sync). This is the CI
-      # counterpart of the spec 23 F22 audit finding (sync script drifting
-      # from tauri.conf.json): a tag that disagrees with the repo fails
-      # the workflow instead of producing a mismatched release.
+      # tauri.conf.json (see specs/deskwarden/subsystems/packaging.md). A tag
+      # that disagrees with the repo fails the workflow instead of producing
+      # a mismatched release.
       #
       # The same step extracts this version's hand-written CHANGELOG.md
       # section as the release notes body: release notes describe what
@@ -124,8 +123,8 @@ jobs:
 
       # Build the NSIS installer + updater signature + latest.json.
       # `TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-      # come from repo secrets (spec 12 section 3.3). Windows code-signing
-      # secrets are reserved but empty in the first version (spec 12 section 3.2).
+      # come from repo secrets (see RELEASE.md section 9). Windows
+      # code-signing secrets are reserved but empty in the first version.
       # Release notes come from the metadata job's CHANGELOG.md extraction —
       # hand-written and user-facing, never composed from commit subjects.
       - name: Build and release

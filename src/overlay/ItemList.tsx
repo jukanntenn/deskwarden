@@ -11,7 +11,7 @@ interface ItemListProps {
   loading?: boolean;
 }
 
-/** Pure local filter (spec 07 §3.4) + virtualized-by-the-DOM scroll list. */
+/** Pure local filter + virtualized-by-the-DOM scroll list. */
 export function filterItems(items: CipherSummary[], query: string): CipherSummary[] {
   const q = query.trim().toLowerCase();
   if (!q) return items;
@@ -31,7 +31,7 @@ export function clampSelection(index: number, count: number): number {
  * Resolve the cipher the keyboard selection points at.
  *
  * The keyboard index is relative to the *filtered* list the user sees, so it
- * has to be resolved against that same filtered order (spec 07 §3.4).
+ * has to be resolved against that same filtered order.
  * Resolving it against the raw cache list would fill a different cipher than
  * the one highlighted on screen.
  */

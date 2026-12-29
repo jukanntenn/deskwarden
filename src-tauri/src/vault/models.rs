@@ -1,4 +1,4 @@
-//! Cipher data models (spec 07 §5.1, §5.2).
+//! Cipher data models.
 //!
 //! [`CipherResponse`] deserializes the full `bw list items` output (including
 //! the decrypted password). It is converted immediately into a
@@ -8,9 +8,8 @@
 //! # Schema notes (verified against bitwarden-clients source)
 //! - `CipherType`: 1=Login 2=SecureNote 3=Card 4=Identity 5=SSHKey
 //!   (`libs/common/src/vault/enums/cipher-type.ts`).
-//! - `FieldType`: 0=Text 1=Hidden **2=Boolean 3=Linked**
-//!   (`libs/common/src/vault/enums/field-type.enum.ts`). NOTE: spec 07 §2.1
-//!   swapped Boolean/Linked; this module uses the CORRECT on-disk values.
+//! - `FieldType`: 0=Text 1=Hidden 2=Boolean 3=Linked
+//!   (`libs/common/src/vault/enums/field-type.enum.ts`).
 //! - `login.password` / `login.totp` are `null` when the org policy
 //!   `viewPassword=false` (`apps/cli/src/models/response/login.response.ts`).
 
@@ -22,8 +21,7 @@ use crate::error::AppResult;
 /// Full cipher as returned by `bw list items` / `bw get item` (decrypted).
 ///
 /// Only the fields used by Deskwarden are deserialized; `passwordHistory`,
-/// `attachments`, etc. are skipped to minimize plaintext memory residency
-/// (spec 07 §5.2).
+/// `attachments`, etc. are skipped to minimize plaintext memory residency.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CipherResponse {
@@ -79,8 +77,8 @@ pub struct FieldResponse {
     pub field_type: u8,
 }
 
-/// Password-stripped summary that is safe to send to the WebView (spec 07
-/// §3.1, 04 §3.7). Contains no `password`, `totp`, or `notes`.
+/// Password-stripped summary that is safe to send to the WebView. Contains
+/// no `password`, `totp`, or `notes`.
 #[derive(Debug, Clone, Serialize)]
 pub struct CipherSummary {
     pub id: String,
@@ -133,7 +131,7 @@ impl CipherResponse {
     }
 }
 
-/// The Bitwarden client session state (spec 07 §5.4). `bw status` returns
+/// The Bitwarden client session state. `bw status` returns
 /// one of three `status` values: `unauthenticated` / `locked` / `unlocked`.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

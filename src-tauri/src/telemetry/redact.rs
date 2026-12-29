@@ -1,4 +1,4 @@
-//! Field-redacting JSON formatter (spec 11 §3.2, approved deviation).
+//! Field-redacting JSON formatter.
 //!
 //! [`RedactingFields`] implements `tracing_subscriber::field::FormatFields` and
 //! is attached to the JSON file output layer. It drives a [`RedactingVisit`]

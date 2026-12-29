@@ -9,12 +9,12 @@ interface SearchBoxProps {
   /**
    * Bumped by the parent whenever the overlay is (re)opened. The overlay
    * window is reused across summons, so the input has to be re-focused to
-   * keep the auto-focus contract (spec 10 §3.4).
+   * keep the auto-focus contract.
    */
   focusSignal?: number;
 }
 
-/** Auto-focused search input (spec 10 §3.4). */
+/** Auto-focused search input. */
 export function SearchBox({ value, onChange, onEscape, focusSignal }: SearchBoxProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);

@@ -1,4 +1,4 @@
-//! DPAPI-wrapped secret types (spec 04 §5.1).
+//! DPAPI-wrapped secret types.
 //!
 //! Mirrors the official `secure_memory/src/dpapi.rs` layout: the plaintext is
 //! stored as `LENGTH(usize LE) | DATA | ZERO_PAD` padded up to a multiple of

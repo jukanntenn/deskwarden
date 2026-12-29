@@ -1,4 +1,4 @@
-//! Expired-log cleanup (spec 11 §3.1, acceptance: "30 天以上日志自动清理").
+//! Expired-log cleanup.
 //!
 //! Run once at startup. Removes files matching `deskwarden.log.*` in the log
 //! directory whose last-modified time is older than the retention window.

@@ -1,4 +1,4 @@
-//! Pure popup-positioning function (spec 05 §5.1).
+//! Pure popup-positioning function.
 //!
 //! Algorithm ported from Floating UI's `flip` + `shift` middleware
 //! (`.local/contexts/floating-ui/packages/core/src/middleware/{flip,shift}.ts`,

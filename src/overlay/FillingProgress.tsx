@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Progress } from '../components/ui/progress';
 
 /**
- * "Filling…" overlay shown during the ~4s `bw get password` spawn (spec 07
- * §3.3). Indeterminate-style progress that fills over a fixed window.
+ * "Filling…" overlay shown while the ~4s `bw get` spawn runs.
+ * Indeterminate-style progress that fills over a fixed window.
  */
 export function FillingProgress({ done }: { done: boolean }) {
   const { t } = useTranslation();

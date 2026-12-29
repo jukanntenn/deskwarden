@@ -8,7 +8,7 @@ interface TooltipProps {
   className?: string;
 }
 
-/** Tooltip backed by base-ui (spec 10 §3.3). */
+/** Tooltip backed by base-ui. */
 export function TooltipLabel({ label, children, className }: TooltipProps) {
   return (
     <Tooltip.Root>

@@ -1,22 +1,18 @@
-//! Observability / logging (spec 11).
+//! Observability / logging.
 //!
 //! Two output layers:
 //! - stdout (human-readable, dev)
 //! - JSON file (rotated daily, retained 30 days, production)
 //!
-//! # Redaction (defense in depth)
-//! Spec 11 calls for a `RedactingVisitor` attached via `with_visitor_factory`.
-//! That API does not exist in tracing-subscriber 0.3, and `Visit` alone cannot
-//! rewrite another layer's output. We instead implement a custom
-//! [`FormatFields`] for the JSON file layer that drives a [`RedactingVisit`]
-//! and writes any field whose name matches the sensitive set as
-//! `"[REDACTED]"`. The stdout layer relies on defense line 1 (never log
-//! sensitive values in the first place). This is an approved deviation from
-//! spec 11 (see deviation report).
+//! # Redaction
+//! The JSON file layer uses a custom [`FormatFields`] (`redact::RedactingFields`)
+//! that writes any field whose name matches the sensitive set as `"[REDACTED]"`.
+//! The stdout layer relies on callers never logging sensitive values in the
+//! first place.
 //!
 //! # Metrics
-//! A small set of `AtomicU64` counters is exposed in [`metrics`] and logged
-//! periodically; no OpenTelemetry crate is pulled in (spec 11 §3.5).
+//! A small set of `AtomicU64` counters is exposed in [`metrics`] and logged on
+//! demand via `log_snapshot`; no OpenTelemetry crate is pulled in.
 
 pub mod cleanup;
 pub mod logging;

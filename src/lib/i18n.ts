@@ -43,7 +43,7 @@ export async function initI18n(): Promise<typeof i18n> {
   return i18n;
 }
 
-/** Switch the active language and persist it (spec 14 §3.6). */
+/** Switch the active language and persist it. */
 export async function setLanguage(lang: 'en' | 'zh'): Promise<void> {
   localStorage.setItem('deskwarden-lang', lang);
   await i18n.changeLanguage(lang);

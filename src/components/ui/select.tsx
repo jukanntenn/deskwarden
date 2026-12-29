@@ -15,7 +15,7 @@ interface SelectProps {
   'aria-label'?: string;
 }
 
-/** Select dropdown backed by base-ui (spec 10 §3.3). */
+/** Select dropdown backed by base-ui. */
 export function SelectField({ value, onValueChange, options, className, ...rest }: SelectProps) {
   return (
     <Select.Root

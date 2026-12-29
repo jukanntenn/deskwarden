@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 
 import type { ParsedError } from './schema';
 
-/** Maps an AppError code to a localized i18n key (spec 08 §5.1). */
+/** Maps an AppError code to a localized i18n key. */
 const ERROR_I18N_MAP: Record<string, string> = {
   VAULT_NOT_LOGGED_IN: 'vault:notLoggedIn',
   VAULT_LOCKED: 'vault:locked',
@@ -27,7 +27,7 @@ const ERROR_I18N_MAP: Record<string, string> = {
   INTERNAL_ERROR: 'errors:internalError',
 };
 
-/** Maps a suggestion key to a localized i18n key (spec 08 §5.1). */
+/** Maps a suggestion key to a localized i18n key. */
 const SUGGESTION_I18N_MAP: Record<string, string> = {
   go_login: 'errors:suggestion.goLogin',
   go_unlock: 'errors:suggestion.goUnlock',

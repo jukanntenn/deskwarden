@@ -7,7 +7,7 @@ interface OverlayStatusProps {
   hotkeyHint?: string;
 }
 
-/** Bottom status bar (spec 10 §3.4). */
+/** Bottom status bar. */
 export function OverlayStatus({ state, hotkeyHint }: OverlayStatusProps) {
   const { t } = useTranslation();
   const left =

@@ -1,4 +1,4 @@
-//! Lightweight business metrics via `AtomicU64` counters (spec 11 §3.3).
+//! Lightweight business metrics via `AtomicU64` counters.
 //!
 //! No OpenTelemetry crate; counters are logged periodically via `info!`. None
 //! of these ever carry sensitive data (no item_id, no passwords).
@@ -36,7 +36,7 @@ define_counter!(
     "vault_state_transitions"
 );
 
-/// Cumulative durations (spec 11 §3.3). Stored as a running total of
+/// Cumulative durations. Stored as a running total of
 /// milliseconds; combined with the matching `_total` counter this yields the
 /// average duration. A full histogram would require extra bookkeeping that is
 /// out of scope for the lightweight AtomicU64 approach (no OpenTelemetry).

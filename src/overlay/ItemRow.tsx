@@ -9,7 +9,7 @@ interface ItemRowProps {
   onSelect: (item: CipherSummary) => void;
 }
 
-/** A single vault row. Uses a generic lucide icon — no favicon (spec 10 §3.5). */
+/** A single vault row. Uses a generic lucide icon — no favicon. */
 export function ItemRow({ item, selected, onSelect }: ItemRowProps) {
   const Icon = item.cipher_type === 1 ? Globe : item.cipher_type === 3 ? Key : Mail;
   return (

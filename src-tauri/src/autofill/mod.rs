@@ -1,5 +1,4 @@
-//! Autofill top-level: drive a fill from `item_id + action` (spec 06 §3.5,
-//! §5.3).
+//! Autofill top-level: drive a fill from `item_id + action`.
 //!
 //! Flow:
 //! 1. Resolve the username/password from the vault (spawning `bw get ...`).
@@ -40,7 +39,7 @@ pub use sequence::AutofillAction;
 /// used by KeePassXC and Bitwarden's `windows_focus.rs`. After the call we
 /// *verify* the foreground actually switched; if it did not (typically a UIPI
 /// boundary — target running elevated), we surface a detectable error rather
-/// than letting the password type into nothing (spec 06 §3.4).
+/// than letting the password type into nothing.
 async fn restore_focus() -> AppResult<()> {
     #[cfg(windows)]
     {
@@ -93,7 +92,7 @@ enum ForegroundState {
 /// allowance, so a bare `SetForegroundWindow` silently no-ops and `SendInput`
 /// then types into the void. `AttachThreadInput` (linking our input queue to
 /// the target's) is the standard workaround, used by KeePassXC and Bitwarden's
-/// `windows_focus.rs` (spec 06 §3.4).
+/// `windows_focus.rs`.
 #[cfg(windows)]
 fn request_foreground(target: windows::Win32::Foundation::HWND) -> ForegroundState {
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
@@ -241,7 +240,7 @@ async fn inject_action_inner(
     // overlay holds the foreground; hiding it lets Windows hand focus back to
     // the target input so SendInput lands in the right field. Doing this here
     // (not in the frontend) keeps the overlay visible during the bw get, so
-    // the progress bar and any error toast render on screen (spec 06 §3.4).
+    // the progress bar and any error toast render on screen.
     if let Some(overlay) = app.get_webview_window(crate::overlay::OVERLAY_LABEL) {
         let _ = overlay.hide();
     }
@@ -263,7 +262,7 @@ async fn inject_action_inner(
 }
 
 /// The foreground window captured at summon time, so injection can restore
-/// focus to it before typing (spec 06 §5.5). The popup anchor (caret) is no
+/// focus to it before typing. The popup anchor (caret) is no
 /// longer cached here — it is resolved live at summon time by
 /// [`crate::overlay::caret::resolve_caret`].
 pub mod saved_hwnd {

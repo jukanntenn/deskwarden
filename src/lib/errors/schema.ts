@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** The shape of an `AppError` serialized from Rust (spec 08 §5.3). */
+/** The shape of an `AppError` serialized from Rust. */
 export const ErrorSchema = z.object({
   code: z.string(),
   message: z.string(),

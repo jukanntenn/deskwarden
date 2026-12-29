@@ -1,4 +1,4 @@
-//! Updater commands (spec 12 §5.2).
+//! Updater commands.
 //!
 //! Wraps `tauri-plugin-updater`. The actual endpoint / pubkey live in
 //! `tauri.conf.json` (`plugins.updater`). These commands check, install, and

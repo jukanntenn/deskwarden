@@ -1,4 +1,4 @@
-//! Win32 `SendInput` injection engine (spec 06 §3.1, §5.2).
+//! Win32 `SendInput` injection engine.
 //!
 //! Mirrors the official Bitwarden Desktop autotype
 //! (`apps/desktop/desktop_native/autotype/src/windows/type_input.rs`):
@@ -9,8 +9,7 @@
 //!   microsecond-scale).
 //!
 //! The raw `SendInput` call is behind the [`InputOps`] trait so tests can
-//! mock it via `mockall::automock` (spec 06 §3.1, acceptance: "injector 可
-//! mock").
+//! mock it via `mockall::automock`.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,

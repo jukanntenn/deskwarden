@@ -1,4 +1,4 @@
-//! System tray icon + i18n menu (spec 10 §5.3, 14 §3.4).
+//! System tray icon + i18n menu.
 //!
 //! Left-click shows the main window; right-click opens the context menu
 //! (Show / Lock / Log out / Quit). Menu labels are localized via

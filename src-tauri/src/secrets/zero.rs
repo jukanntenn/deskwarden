@@ -1,4 +1,4 @@
-//! zeroize helpers (spec 04 §5.1).
+//! zeroize helpers.
 //!
 //! Re-exports the most-used [`Zeroizing`] wrapper and provides a convenience
 //! for clearing a password-bearing buffer.

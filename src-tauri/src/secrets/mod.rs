@@ -1,4 +1,4 @@
-//! Secret protection layer (spec 04).
+//! Secret protection layer.
 //!
 //! Long-lived sensitive data in the core process (session key, master
 //! password) is wrapped with DPAPI `CryptProtectMemory` so a process-memory

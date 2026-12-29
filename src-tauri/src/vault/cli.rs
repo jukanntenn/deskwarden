@@ -1,4 +1,4 @@
-//! Thin wrapper around the Bitwarden CLI (`bw.exe`) — spec 03.
+//! Thin wrapper around the Bitwarden CLI (`bw.exe`).
 //!
 //! Every Bitwarden operation spawns a short-lived `bw.exe` process. The
 //! decrypted vault lives only inside that process; Deskwarden never holds it.
@@ -6,11 +6,10 @@
 //! never the `--session` flag (which leaks it into the process list).
 //!
 //! # Error mapping
-//! See spec 03 §5.5 / spec 08 §5.1. The `--response` envelope is
-//! `{ success, data, message, errorCode }`. Failures are classified primarily
-//! by the stable `errorCode` (the `message` string is localized and must not
-//! be matched on — spec 08 forbids string sentinels). Messages may contain
-//! sensitive text and are NOT placed into `AppError` context fields.
+//! The `--response` envelope is `{ success, data, message, errorCode }`.
+//! Failures are classified by the stable `errorCode` first and, where older
+//! CLI builds emit none, by fixed `message` text. Raw messages may contain
+//! sensitive text and are never placed into `AppError` fields.
 //!
 //! # Password handling
 //! The master password is passed to `bw login`/`bw unlock` via the
@@ -32,7 +31,7 @@ use crate::vault::session;
 
 use super::models::{CipherResponse, VaultState, VaultStatus};
 
-/// Windows process creation flag to suppress the console window (spec 03 §3.4).
+/// Windows process creation flag to suppress the console window.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -86,12 +85,11 @@ fn supported_two_factor_providers() -> Vec<TwoFactorProvider> {
         .collect()
 }
 
-/// Outcome of a `bw login` attempt (spec 03 §3.5, 08 §3.2).
+/// Outcome of a `bw login` attempt.
 ///
 /// A *pending* two-step challenge is not an outcome but an error
-/// (`AppError::VaultTwoFactorRequired` / `VaultTwoFactorMethodUnavailable`)
-/// — that is the structured contract spec 08 §3.3 prescribes. This enum
-/// carries the two non-error results.
+/// (`AppError::VaultTwoFactorRequired` / `VaultTwoFactorMethodUnavailable`).
+/// This enum carries the two non-error results.
 ///
 /// The CLI is stateless: it validates the chosen method against the
 /// account's enrolled methods but never reports that list, so the two-step
@@ -123,7 +121,7 @@ struct BwResponse {
     error_code: Option<i32>,
 }
 
-/// Locate `bw.exe` (spec 03 §3.3). Order:
+/// Locate `bw.exe`. Order:
 /// 1. `DESKWARDEN_BW_PATH` env var (user override)
 /// 2. WinGet links
 /// 3. `Program Files\Bitwarden CLI\`
@@ -296,13 +294,13 @@ fn which_dir_of(program: &str, path: &str) -> Option<PathBuf> {
 }
 
 /// Build a `bw.exe` Command preloaded with the master password via the
-/// `BW_PASSWORD` env var + `--passwordenv BW_PASSWORD` arg (spec 03 §3.5).
+/// `BW_PASSWORD` env var + `--passwordenv BW_PASSWORD` arg.
 ///
 /// The official CLI reads the password from the env var named by
 /// `--passwordenv`; it does NOT read stdin (see module docs). Keeping the
 /// password in the child env avoids the process argument list entirely,
-/// matching the `BW_SESSION` posture (spec 03 forbids `--session <key>` for
-/// the same reason). The caller still owns the `Zeroizing<String>` and is
+/// matching the `BW_SESSION` posture (no `--session <key>` in the argument
+/// list). The caller still owns the `Zeroizing<String>` and is
 /// responsible for zeroizing it on scope exit.
 pub fn bw_command_with_password(bw: &PathBuf, password: &Zeroizing<String>) -> AppResult<Command> {
     let mut cmd = bw_command(bw)?;
@@ -482,7 +480,7 @@ pub async fn status(bw: &PathBuf) -> AppResult<VaultStatus> {
 ///
 /// The CLI never reports the account's enrolled provider list in the
 /// `--response` envelope, so the app offers every provider it can drive and
-/// lets the CLI/server adjudicate (spec 03 §3.5, 08 §3.3).
+/// lets the CLI/server adjudicate.
 pub async fn login(
     bw: &PathBuf,
     email: &str,
@@ -605,8 +603,8 @@ fn already_logged_in_email(message: &Option<String>) -> Option<String> {
 }
 
 /// `bw unlock --passwordenv BW_PASSWORD`. Captures the session key from the
-/// `--response` envelope's `data.raw` (NOT `--raw`, which is overridden by
-/// `--response` — see spec 03 deviation note).
+/// `--response` envelope's `data.raw` (NOT `--raw`, which `--response`
+/// overrides).
 pub async fn unlock(bw: &PathBuf, password: &Zeroizing<String>) -> AppResult<()> {
     let mut cmd = bw_command_with_password(bw, password)?;
     cmd.args(["unlock", "--passwordenv", PASSWORD_ENV]);

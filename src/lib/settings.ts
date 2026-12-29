@@ -2,12 +2,12 @@ import { invoke } from '@tauri-apps/api/core';
 
 import type { Settings, VaultStatus, CipherSummary, LoginOutcome } from './types';
 
-/** Read all dynamic settings from the store (spec 09 §5.4). */
+/** Read all dynamic settings from the store. */
 export async function settingsGet(): Promise<Settings> {
   return invoke<Settings>('settings_get');
 }
 
-/** Apply a partial settings patch (spec 09 §5.4). */
+/** Apply a partial settings patch. */
 export async function settingsUpdate(patch: Partial<Settings>): Promise<void> {
   return invoke('settings_update', { patch });
 }
@@ -17,7 +17,7 @@ export async function configReload(): Promise<void> {
   return invoke('config_reload');
 }
 
-/** Vault commands (spec 03 §5.4, 07 §5.5). */
+/** Vault commands. */
 export async function vaultStatus(): Promise<VaultStatus> {
   return invoke<VaultStatus>('vault_status');
 }
@@ -27,7 +27,7 @@ export async function vaultStatus(): Promise<VaultStatus> {
  * `method` selects the provider (0 = Authenticator/TOTP, 1 = Email, 2 = Duo,
  * 3 = YubiKey) and `code` carries the code the user produced. A pending
  * challenge is rejected with the structured `VAULT_TWO_FACTOR_REQUIRED`
- * error (spec 03 §3.5, 08 §3.3).
+ * error.
  */
 export async function vaultLogin(
   email: string,
@@ -58,7 +58,7 @@ export async function vaultListItems(): Promise<CipherSummary[]> {
   return invoke<CipherSummary[]>('vault_list_items');
 }
 
-/** Overlay commands (spec 05 §5.4). */
+/** Overlay commands. */
 export async function overlaySummon(): Promise<void> {
   return invoke('overlay_summon');
 }
@@ -68,7 +68,7 @@ export async function overlayHide(): Promise<void> {
 
 /**
  * Autofill: sends only `item_id` + `action` — the password is resolved in
- * Rust and never returned to the WebView (spec 06 §5.4).
+ * Rust and never returned to the WebView.
  */
 export async function autofillInject(
   itemId: string,
@@ -77,7 +77,7 @@ export async function autofillInject(
   return invoke('autofill_inject', { itemId, action });
 }
 
-/** Update info returned by `updater_check` (spec 12 §5.3). */
+/** Update info returned by `updater_check`. */
 export interface UpdateInfo {
   version: string;
   current_version: string;
@@ -85,7 +85,7 @@ export interface UpdateInfo {
   date: string | null;
 }
 
-/** Updater commands (spec 12 §5.3). */
+/** Updater commands. */
 export async function updaterCheck(): Promise<UpdateInfo | null> {
   return invoke<UpdateInfo | null>('updater_check');
 }

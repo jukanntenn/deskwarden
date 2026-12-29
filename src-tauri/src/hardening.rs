@@ -1,4 +1,4 @@
-//! Process hardening (spec 04 §3.4).
+//! Process hardening.
 //!
 //! Behind the `hardening` feature (default OFF). Calls
 //! `secmem_proc::harden_process()`, which tightens the process DACL. The

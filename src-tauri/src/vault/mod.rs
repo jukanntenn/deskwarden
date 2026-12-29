@@ -1,4 +1,4 @@
-//! Cipher domain (spec 03, 07).
+//! Cipher domain.
 
 pub mod cache;
 pub mod cli;
@@ -12,7 +12,7 @@ use crate::telemetry::metrics;
 use models::VaultState;
 
 /// Emit a `vault:state-changed` event carrying the new [`VaultState`] and bump
-/// the state-transition counter (spec 04 §5.2 / spec 07 §5.6).
+/// the state-transition counter.
 ///
 /// The frontend subscribes to this event (no polling) and re-routes the main
 /// window between login / unlock / settings views. Both the Tauri command

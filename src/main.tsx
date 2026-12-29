@@ -9,7 +9,7 @@ import { queryClient } from './lib/state';
 import './styles/index.css';
 
 /**
- * Entry: routes `OverlayApp` / `App` by `window.location.hash` (spec 01 §3.3).
+ * Entry: routes `OverlayApp` / `App` by `window.location.hash`.
  * The Tauri overlay window's URL is `index.html#overlay`.
  */
 const isOverlay = window.location.hash === '#overlay';

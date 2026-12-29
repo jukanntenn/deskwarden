@@ -1,4 +1,4 @@
-//! Tauri command layer (spec 01 §3.4).
+//! Tauri command layer.
 //!
 //! Each domain exposes thin command wrappers here. The full handler list is
 //! assembled inline via `tauri::generate_handler!` in `lib.rs` (the macro

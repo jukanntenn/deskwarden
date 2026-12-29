@@ -1,0 +1,94 @@
+{
+  "specs/deskwarden/AGENTS.md": {
+    "target": 700,
+    "ceiling": 800
+  },
+  "specs/deskwarden/architecture.md": {
+    "target": 1250,
+    "ceiling": 1425
+  },
+  "specs/deskwarden/decisions/current-user-nsis.md": {
+    "target": 375,
+    "ceiling": 425
+  },
+  "specs/deskwarden/decisions/deferred-settings.md": {
+    "target": 400,
+    "ceiling": 450
+  },
+  "specs/deskwarden/decisions/memory-only-session.md": {
+    "target": 425,
+    "ceiling": 500
+  },
+  "specs/deskwarden/decisions/overlay-geometry.md": {
+    "target": 475,
+    "ceiling": 550
+  },
+  "specs/deskwarden/decisions/README.md": {
+    "target": 250,
+    "ceiling": 300
+  },
+  "specs/deskwarden/decisions/sendinput-autofill.md": {
+    "target": 450,
+    "ceiling": 525
+  },
+  "specs/deskwarden/decisions/spawn-cli-not-serve.md": {
+    "target": 400,
+    "ceiling": 450
+  },
+  "specs/deskwarden/development.md": {
+    "target": 575,
+    "ceiling": 650
+  },
+  "specs/deskwarden/glossary.md": {
+    "target": 475,
+    "ceiling": 550
+  },
+  "specs/deskwarden/README.md": {
+    "target": 400,
+    "ceiling": 450
+  },
+  "specs/deskwarden/subsystems/autofill.md": {
+    "target": 675,
+    "ceiling": 775
+  },
+  "specs/deskwarden/subsystems/config.md": {
+    "target": 825,
+    "ceiling": 925
+  },
+  "specs/deskwarden/subsystems/errors.md": {
+    "target": 525,
+    "ceiling": 600
+  },
+  "specs/deskwarden/subsystems/frontend.md": {
+    "target": 825,
+    "ceiling": 925
+  },
+  "specs/deskwarden/subsystems/i18n.md": {
+    "target": 300,
+    "ceiling": 350
+  },
+  "specs/deskwarden/subsystems/overlay.md": {
+    "target": 900,
+    "ceiling": 1025
+  },
+  "specs/deskwarden/subsystems/packaging.md": {
+    "target": 700,
+    "ceiling": 800
+  },
+  "specs/deskwarden/subsystems/README.md": {
+    "target": 250,
+    "ceiling": 300
+  },
+  "specs/deskwarden/subsystems/security.md": {
+    "target": 775,
+    "ceiling": 875
+  },
+  "specs/deskwarden/subsystems/telemetry.md": {
+    "target": 500,
+    "ceiling": 575
+  },
+  "specs/deskwarden/subsystems/vault.md": {
+    "target": 1475,
+    "ceiling": 1675
+  }
+}

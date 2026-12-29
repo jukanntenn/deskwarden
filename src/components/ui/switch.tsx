@@ -9,7 +9,7 @@ interface SwitchProps {
   'aria-label'?: string;
 }
 
-/** Toggle switch backed by base-ui (spec 10 §3.3). */
+/** Toggle switch backed by base-ui. */
 export function Toggle({ checked, onCheckedChange, className, ...rest }: SwitchProps) {
   return (
     <Switch.Root
