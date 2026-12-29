@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Settings, VaultStatus, CipherSummary, LoginOutcome } from './types';
+import type { Settings, VaultStatus, CipherSummary, LoginOutcome, VaultDiagnostics } from './types';
 
 /** Read all dynamic settings from the store (spec 09 §5.4). */
 export async function settingsGet(): Promise<Settings> {
@@ -56,6 +56,18 @@ export async function vaultSync(): Promise<void> {
 }
 export async function vaultListItems(): Promise<CipherSummary[]> {
   return invoke<CipherSummary[]>('vault_list_items');
+}
+/** Environment report: which bw, which server, reachable/trusted/in sync. */
+export async function vaultDiagnose(): Promise<VaultDiagnostics> {
+  return invoke<VaultDiagnostics>('vault_diagnose');
+}
+/**
+ * Point the CLI profile at a server (`bw config server <url>`) and return
+ * the resulting status. Refused with `VAULT_SERVER_CHANGE_NEEDS_LOGOUT`
+ * while an account is still logged in.
+ */
+export async function vaultSetServer(url: string): Promise<VaultStatus> {
+  return invoke<VaultStatus>('vault_set_server', { url });
 }
 
 /** Overlay commands (spec 05 §5.4). */

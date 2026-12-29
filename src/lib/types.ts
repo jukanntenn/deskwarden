@@ -73,6 +73,50 @@ export interface TwoFactorProvider {
  */
 export type LoginOutcome = { status: 'loggedIn' } | { status: 'twoFactorCodeSent'; method: number };
 
+/** Install channels available on this machine (`vault_diagnose`). */
+export interface InstallTools {
+  node: boolean;
+  npm: boolean;
+  winget: boolean;
+  choco: boolean;
+}
+
+/** Which `bw` Deskwarden found and how it was installed (`vault_diagnose`). */
+export interface CliDiagnosis {
+  found: boolean;
+  path: string | null;
+  kind: 'official' | 'winget' | 'choco' | 'npm' | 'scoop' | 'unknown' | null;
+  version: string | null;
+  nodeOnPath: boolean;
+  installTools: InstallTools;
+  searchedPaths: string[];
+}
+
+/** Coarse reason a server probe failed. */
+export type ServerIssue = 'refused' | 'timeout' | 'dns' | 'reset' | 'tls' | 'unknown';
+
+/** Reachability / trust / clock facts about the configured server. */
+export interface ServerDiagnosis {
+  /** `false` = no server configured; the CLI defaults to Bitwarden cloud. */
+  configured: boolean;
+  url: string;
+  reachable: boolean | null;
+  latencyMs: number | null;
+  httpStatus: number | null;
+  issue: ServerIssue | null;
+  tlsTrusted: boolean | null;
+  clockSkewSeconds: number | null;
+}
+
+/** The `vault_diagnose` report shown on the login screen. */
+export interface VaultDiagnostics {
+  cli: CliDiagnosis;
+  status: VaultStatus | null;
+  statusError: string | null;
+  server: ServerDiagnosis | null;
+  caCert: string | null;
+}
+
 /** The dynamic settings layer (spec 09 §5.2). */
 export interface Settings {
   theme: 'light' | 'dark' | 'system' | null;

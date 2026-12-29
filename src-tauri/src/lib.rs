@@ -59,6 +59,14 @@ pub fn run() {
             let log_dir = config.log_dir_absolute()?;
             std::fs::create_dir_all(&log_dir).ok();
 
+            // 1b. The CA bundle every `bw` spawn trusts (self-hosted servers
+            //     on a private CA). Resolved once here; `config_reload`
+            //     refreshes it.
+            vault::cli::set_ca_cert(config.effective_ca_cert_path());
+            if let Some(ca) = vault::cli::ca_cert() {
+                tracing::info!(ca = %ca.display(), "extra CA bundle for bw enabled");
+            }
+
             // 2. Logging.
             telemetry::init_logging(&config.telemetry, &log_dir);
 
@@ -155,6 +163,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::vault::vault_status,
+            commands::vault::vault_diagnose,
+            commands::vault::vault_set_server,
             commands::vault::vault_login,
             commands::vault::vault_unlock,
             commands::vault::vault_lock,

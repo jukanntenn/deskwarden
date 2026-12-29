@@ -17,7 +17,12 @@
 ## 前置条件
 
 - Windows 10/11
-- **已安装 Bitwarden CLI**（`bw --version` 可用）——通过 `winget install Bitwarden.CLI`、`choco install bitwarden-cli` 或 npm 全局包安装。
+- **已安装 Bitwarden CLI**（`bw --version` 可用）。任选一种方式，均无需管理员权限：
+  - `npm install -g @bitwarden/cli`（需要 Node.js）——最可靠，任何终端都能装。
+  - `winget install Bitwarden.CLI`——请在**非管理员**终端运行：该包是用户级安装，管理员终端里的 winget 会拒绝（"The requested operation is not permitted from an administrator context"）。winget 一直失败就直接用 npm。
+  - `choco install bitwarden-cli`、`scoop install bitwarden-cli`，或从 [Bitwarden clients 发布页](https://github.com/bitwarden/clients/releases) 下载官方 `bw-windows-*.zip`。
+  - 装在了非常规位置？在 `%APPDATA%\deskwarden\deskwarden.toml` 设置 `[vault] bw_path`，或设置环境变量 `DESKWARDEN_BW_PATH`。登录页的**环境检查**会显示找到了哪个 `bw`、它指向哪台服务器、服务器是否可达、证书是否受信任、时钟是否同步，并按本机已有工具给出可用的安装命令。
+- **自建服务器（Vaultwarden）使用私有 CA？** 把 CA 的 PEM 路径写入 `[vault] ca_cert_path`（或设置 `DESKWARDEN_CA_CERT`）：它会注入到每次 `bw` 调用和诊断探测里，无需关闭 TLS 校验。
 - Node.js 22+、pnpm 11+
 - Rust 工具链（用于 Tauri）
 
@@ -44,6 +49,10 @@ pnpm test:rust         # cargo test（src-tauri crate）
 pnpm test:all          # pnpm test && pnpm test:rust
 
 pnpm tauri build       # 生产桌面安装包（NSIS）
+
+./scripts/e2e.ps1 up     # 本地端到端编排栈：Vaultwarden（HTTPS、私有 CA）+ Mailpit + 自动造数
+./scripts/e2e.ps1 test   # 真实 cargo e2e：密码库往返、验证器 + 邮件二段验证（经 Mailpit）
+./scripts/e2e.ps1 launch # 启动已安装的 Deskwarden 并指向编排栈（见 e2e/README.md）
 
 pnpm lint              # oxlint（前端）
 pnpm format            # prettier --write

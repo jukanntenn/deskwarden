@@ -65,6 +65,64 @@ describe('formatError', () => {
     expect(out.title).toBe('errors:internalError');
   });
 
+  it('names the server and reason for an unreachable server', () => {
+    // Interpolating stub: the description must carry the context values.
+    const ti = ((key: string, opts?: Record<string, unknown>) =>
+      opts ? key + ' ' + JSON.stringify(opts) : key) as never;
+    const out = formatError(
+      {
+        code: 'VAULT_SERVER_UNREACHABLE',
+        message: 'x',
+        context: { url: 'https://vault.example.com', reason: 'timeout' },
+        suggestion: 'check_server',
+      },
+      ti
+    );
+    expect(out.title).toBe('vault:serverUnreachable');
+    expect(out.description).toContain('vault:serverUnreachableDetail');
+    expect(out.description).toContain('https://vault.example.com');
+    expect(out.description).toContain('vault:diag.server.issue.timeout');
+    expect(out.suggestion).toBe('errors:suggestion.checkServer');
+    // Unknown backend reasons collapse instead of leaking an arbitrary key.
+    const odd = formatError(
+      { code: 'VAULT_SERVER_UNREACHABLE', message: 'x', context: { url: 'u', reason: 'weird' } },
+      ti
+    );
+    expect(odd.description).toContain('vault:diag.server.issue.unknown');
+  });
+
+  it('maps TLS, clock skew, logout-first and URL validation codes', () => {
+    expect(formatError({ code: 'VAULT_SERVER_TLS_REJECTED', message: 'x' }, t).title).toBe(
+      'vault:serverTlsRejected'
+    );
+    const ti = ((key: string, opts?: Record<string, unknown>) =>
+      opts ? key + ' ' + JSON.stringify(opts) : key) as never;
+    expect(
+      formatError(
+        { code: 'VAULT_SERVER_TLS_REJECTED', message: 'x', context: { url: 'https://v' } },
+        ti
+      ).description
+    ).toContain('https://v');
+    const skew = formatError(
+      { code: 'VAULT_CLOCK_SKEW', message: 'x', context: { skewSeconds: -95 } },
+      ti
+    );
+    expect(skew.title).toBe('vault:clockSkew');
+    expect(skew.description).toContain('95');
+    expect(
+      formatError(
+        { code: 'VAULT_SERVER_CHANGE_NEEDS_LOGOUT', message: 'x', suggestion: 'logout_first' },
+        t
+      ).suggestion
+    ).toBe('errors:suggestion.logoutFirst');
+    expect(
+      formatError(
+        { code: 'CONFIG_INVALID_SERVER_URL', message: 'x', suggestion: 'check_server_url' },
+        t
+      ).title
+    ).toBe('vault:invalidServerUrl');
+  });
+
   it('surfaces 2FA provider names from context', () => {
     const out = formatError(
       {

@@ -26,6 +26,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use deskwarden::secrets::zero::Zeroizing;
+use deskwarden::vault::diagnose::diagnose;
 use deskwarden::vault::{cache, cli};
 
 /// The acceptance target: a cached list of 100+ items must be served well
@@ -183,4 +184,74 @@ async fn live_vault_round_trip() {
         first.name,
         pw.len()
     );
+}
+
+/// The login screen's environment check, judged against the live stack:
+/// with the stack's CA the probe must report the server reachable, TLS
+/// trusted and the clock in sync; without the CA the same probe must single
+/// out the certificate (`tls`) — the exact failure a user sees with a
+/// private CA and no `ca_cert_path`. That negative half is skipped when
+/// the root is already in the Windows store (`scripts/e2e.ps1 trust-ca`),
+/// where the platform verifier accepts it legitimately.
+#[tokio::test]
+#[ignore = "integration: requires a live Vaultwarden server"]
+async fn live_diagnose_matches_the_stack() {
+    if !e2e_enabled() {
+        eprintln!("SKIP: DESKWARDEN_E2E=1 is not set");
+        return;
+    }
+    let Some(bw) = common::bw_path() else {
+        eprintln!("SKIP: bw.exe not found");
+        return;
+    };
+    let Ok(ca) = std::env::var("DESKWARDEN_CA_CERT") else {
+        eprintln!("SKIP: DESKWARDEN_CA_CERT is not set");
+        return;
+    };
+    let profile = std::env::var("DESKWARDEN_E2E_PROFILE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| common::default_profile("bw-profile"));
+    common::prepare_profile(&bw, &profile).await;
+    let url = common::server_url();
+    let expected = url.trim_end_matches('/').to_string();
+
+    // 1. With the CA: everything green, and the skew the UI shows is the
+    //    real host-vs-server one (single digits of seconds on a healthy VM).
+    let good = diagnose(Some(bw.clone()), Some(std::path::PathBuf::from(ca.trim()))).await;
+    assert!(good.cli.found, "bw was resolved");
+    assert!(good.cli.version.is_some(), "bw --version answered");
+    let server = good.server.as_ref().expect("the server was probed");
+    println!(
+        "with CA: url={} reachable={:?} tls_trusted={:?} skew={:?}s latency={}ms issue={:?}",
+        server.url,
+        server.reachable,
+        server.tls_trusted,
+        server.clock_skew_seconds,
+        server.latency_ms.unwrap_or(0),
+        server.issue
+    );
+    assert_eq!(server.url, expected);
+    assert!(server.configured, "the profile is pointed at the stack");
+    assert_eq!(server.reachable, Some(true), "issue: {:?}", server.issue);
+    assert_eq!(server.tls_trusted, Some(true));
+    assert_eq!(server.issue, None);
+    let skew = server
+        .clock_skew_seconds
+        .expect("the Date header was parsed");
+    assert!(skew.abs() < 30, "clock skew {skew}s");
+
+    // 2. Without the CA: the certificate is the named problem.
+    let blind = diagnose(Some(bw), None).await;
+    let server = blind.server.as_ref().expect("the server was probed");
+    println!(
+        "without CA: reachable={:?} tls_trusted={:?} issue={:?}",
+        server.reachable, server.tls_trusted, server.issue
+    );
+    if server.reachable == Some(true) {
+        eprintln!("NOTE: the stack's root is in the Windows store (trust-ca ran); the negative probe is skipped");
+        return;
+    }
+    assert_eq!(server.reachable, Some(false));
+    assert_eq!(server.issue.as_deref(), Some("tls"));
+    assert_eq!(server.tls_trusted, Some(false));
 }

@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 登录页新增**环境检查**：显示找到了哪个 Bitwarden CLI（版本、安装渠道）、它指向哪台
+  服务器（未配置时明确说明默认使用 Bitwarden 云端）、服务器是否可达、证书是否受信任、
+  与服务器时钟的偏差；可直接在界面里设置自建服务器地址（`bw config server`）。
+- 自签名 / 私有 CA 支持：`[vault] ca_cert_path`（或环境变量 `DESKWARDEN_CA_CERT`）
+  指定的 CA 会注入到每次 `bw` 调用中，无需关闭 TLS 校验。
+- 端到端验证基建：`docker compose up -d` 一键拉起 Vaultwarden（Caddy HTTPS 私有 CA，
+  证书持久化）、Mailpit（真实邮件二段验证）、自动造数与 2FA 注册、时钟同步边车；
+  `scripts/e2e.ps1` 覆盖 up / trust-ca / test / build / install / launch 全流程。
+
+### Changed
+
+- 未安装 Bitwarden CLI 时的指引按本机已装工具排序（有 Node 时优先 `npm i -g @bitwarden/cli`），
+  命令可一键复制，并说明 winget 需在**非管理员**终端运行（管理员终端会报
+  "The requested operation is not permitted from an administrator context"）。
+- 服务器连接失败、证书不受信任、本机与服务器时钟不一致（导致验证器验证码被拒）、
+  登录状态下切换服务器等情形现在都有明确的错误类型和修复提示，不再是笼统的
+  "Bitwarden CLI 出错"。
+
 ## [0.2.0-alpha.5] - 2026-12-27
 
 ### Fixed

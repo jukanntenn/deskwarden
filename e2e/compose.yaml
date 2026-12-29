@@ -1,0 +1,127 @@
+# Deskwarden end-to-end stack.
+#
+# `docker compose up -d` (run from this directory, or `scripts/e2e.ps1 up`)
+# brings up everything a real run needs and leaves it ready:
+#
+#   vaultwarden  the server backend, with SMTP pointed at Mailpit so the
+#                email two-step codes are really delivered
+#   mailpit      catch-all SMTP + web UI on http://localhost:8025
+#   caddy        HTTPS on https://localhost:8443 with a private CA that lives
+#                in the `caddy-data` volume, so the root installed on the host
+#                once keeps being trusted across restarts
+#   seed         one-shot: registers the test accounts, fills the vault and
+#                enrols the two-step methods through Vaultwarden's own API
+#                (idempotent — exits 0 immediately when everything exists)
+#   timesync     keeps the Docker VM clock stepped to NTP; a drifted VM clock
+#                is what makes every authenticator code "invalid"
+#
+# Nothing here is reachable from outside the host; all credentials are the
+# public test values in seed/accounts.json.
+
+name: deskwarden-e2e
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.38.0
+    container_name: deskwarden-e2e-vaultwarden
+    restart: unless-stopped
+    environment:
+      DOMAIN: https://localhost:8443
+      SIGNUPS_ALLOWED: 'true'
+      INVITATIONS_ALLOWED: 'false'
+      SHOW_PASSWORD_HINT: 'false'
+      WEBSOCKET_ENABLED: 'false'
+      PUSH_ENABLED: 'false'
+      SENDS_ALLOWED: 'true'
+      LOG_LEVEL: debug
+      # The seeder registers and logs in once per account in quick succession;
+      # keep the brute-force limiter from tripping over that legitimate burst.
+      LOGIN_RATELIMIT_MAX_BURST: '1000'
+      LOGIN_RATELIMIT_SECONDS: '60'
+      ADMIN_RATELIMIT_MAX_BURST: '1000'
+      # Development-only admin console at https://localhost:8443/admin.
+      ADMIN_TOKEN: e2e-admin-token
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURITY: off
+      SMTP_FROM: vault@deskwarden.test
+      SMTP_ACCEPT_INVALID_CERTS: 'true'
+    volumes:
+      - vw-data:/data
+    healthcheck:
+      test: ['CMD', '/healthcheck.sh']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: deskwarden-e2e-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+    environment:
+      MP_MAX_MESSAGES: '500'
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  caddy:
+    image: caddy:2.11-alpine
+    container_name: deskwarden-e2e-caddy
+    restart: unless-stopped
+    depends_on:
+      - vaultwarden
+    ports:
+      - '8443:8443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    build: ./seed
+    image: deskwarden-e2e-seed:local
+    container_name: deskwarden-e2e-seed
+    restart: 'no'
+    environment:
+      VW_URL: http://vaultwarden:80
+      MAILPIT_URL: http://mailpit:8025
+      ACCOUNTS: /seed/accounts.json
+      OUT: /out/accounts.json
+    volumes:
+      - ./seed/accounts.json:/seed/accounts.json:ro
+      # Resolved accounts (server-generated authenticator secrets) for scripts/e2e.ps1.
+      # Relative to this file: <repo>/.local/e2e/seed (git-ignored).
+      - ../.local/e2e/seed:/out
+    depends_on:
+      vaultwarden:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+  timesync:
+    build: ./timesync
+    image: deskwarden-e2e-timesync:local
+    container_name: deskwarden-e2e-timesync
+    restart: unless-stopped
+    cap_add:
+      - SYS_TIME
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  vw-data:
+  caddy-data:
+  caddy-config:
