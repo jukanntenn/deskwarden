@@ -49,7 +49,6 @@ export function ManualUpdateDialog({ open, onOpenChange }: ManualUpdateDialogPro
   };
 
   const install = async () => {
-    if (!updateInfo) return;
     setStatus('downloading');
     setProgress(0);
     setErrorMsg(null);
@@ -73,47 +72,49 @@ export function ManualUpdateDialog({ open, onOpenChange }: ManualUpdateDialogPro
 
   useEffect(() => {
     if (open && status === 'idle') {
-      check();
+      void check();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const available = status === 'available' ? updateInfo : null;
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={t('update.title')}>
       <div className="flex flex-col gap-4">
         {status === 'checking' && (
-          <div className="flex items-center gap-2 text-sm text-[var(--color-muted-foreground)]">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <div className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             {t('update.checking')}
           </div>
         )}
 
         {status === 'up-to-date' && (
-          <div className="flex items-center gap-2 text-sm text-emerald-600">
-            <CheckCircle2 className="h-4 w-4" />
+          <div className="text-success flex items-center gap-2 text-sm">
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
             {t('update.uptodate')}
           </div>
         )}
 
-        {status === 'available' && updateInfo && (
+        {available && (
           <div className="flex flex-col gap-3">
             <div className="text-sm">
               <span className="font-semibold">{t('update.available')}</span>
-              <span className="text-[var(--color-muted-foreground)]">
+              <span className="text-muted-foreground">
                 {' '}
                 {t('update.availableDescription', {
-                  version: updateInfo.version,
-                  current: updateInfo.current_version,
+                  version: available.version,
+                  current: available.current_version,
                 })}
               </span>
             </div>
-            {updateInfo.body && (
-              <pre className="max-h-32 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-secondary)] p-3 text-xs whitespace-pre-wrap text-[var(--color-foreground)]">
-                {updateInfo.body}
+            {available.body && (
+              <pre className="border-border bg-muted/50 text-foreground max-h-32 overflow-y-auto rounded-lg border p-3 text-xs whitespace-pre-wrap">
+                {available.body}
               </pre>
             )}
-            <Button variant="primary" onClick={install}>
-              <Download className="mr-2 h-4 w-4" />
+            <Button variant="primary" onClick={() => void install()}>
+              <Download className="h-4 w-4" aria-hidden />
               {t('update.install')}
             </Button>
           </div>
@@ -131,11 +132,11 @@ export function ManualUpdateDialog({ open, onOpenChange }: ManualUpdateDialogPro
 
         {status === 'installed' && (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm text-emerald-600">
-              <CheckCircle2 className="h-4 w-4" />
+            <div className="text-success flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
               {t('update.installed')}
             </div>
-            <Button variant="primary" onClick={relaunch}>
+            <Button variant="primary" onClick={() => void relaunch()}>
               {t('update.relaunching')}
             </Button>
           </div>
@@ -143,20 +144,20 @@ export function ManualUpdateDialog({ open, onOpenChange }: ManualUpdateDialogPro
 
         {status === 'error' && (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm text-red-600">
-              <AlertCircle className="h-4 w-4" />
+            <div className="text-destructive flex items-center gap-2 text-sm">
+              <AlertCircle className="h-4 w-4" aria-hidden />
               {errorMsg}
             </div>
-            <Button variant="outline" onClick={check}>
-              <RefreshCw className="mr-2 h-4 w-4" />
+            <Button variant="outline" onClick={() => void check()}>
+              <RefreshCw className="h-4 w-4" aria-hidden />
               {t('update.retry')}
             </Button>
           </div>
         )}
 
         {(status === 'idle' || status === 'up-to-date' || status === 'error') && (
-          <Button variant="outline" onClick={check}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+          <Button variant="outline" onClick={() => void check()}>
+            <RefreshCw className="h-4 w-4" aria-hidden />
             {t('update.check')}
           </Button>
         )}

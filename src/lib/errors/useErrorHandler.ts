@@ -16,12 +16,10 @@ export function useErrorHandler() {
         const parsed = parseError(e);
         const { title, description, suggestion } = formatError(parsed, t);
         toast.error(title, {
-          description: suggestion ? `${description}\n${suggestion}` : description,
+          description: suggestion ? `${description} ${suggestion}` : description,
         });
-        if (import.meta.env.DEV) {
-          // eslint-disable-next-line no-console
-          console.error('[Error]', parsed);
-        }
+        // eslint-disable-next-line no-console
+        console.error('[Error]', parsed);
       },
       [t]
     ),

@@ -1,5 +1,4 @@
 {
-  "title": "Deskwarden",
   "notLoggedIn": "未登录",
   "locked": "密码库已锁定",
   "sessionInvalid": "会话已过期——请重新解锁",
@@ -21,38 +20,84 @@
   "syncFailed": "密码库同步失败，请稍后重试。",
   "itemNotFound": "未找到该条目。",
   "listFailed": "无法加载密码库条目。",
-  "loading": "正在加载密码库条目…",
+  "password": {
+    "show": "显示密码",
+    "hide": "隐藏密码"
+  },
   "login": {
-    "title": "登录 Bitwarden",
+    "title": "欢迎回来",
+    "subtitle": "使用 Bitwarden 账号登录，连接你的密码库。",
     "email": "邮箱",
     "password": "主密码",
+    "emailPlaceholder": "you@example.com",
+    "passwordPlaceholder": "输入主密码",
     "submit": "登录",
-    "twoFactor": "双因素验证码",
+    "signingIn": "正在登录…",
+    "twoFactor": "验证码",
     "twoFactorMethod": "验证方式",
+    "twoFactorHint": "输入验证方式生成的验证码以完成登录。",
+    "codePlaceholder": "6 位验证码",
     "twoFactorCodeSent": "已请求发送验证码，请查收邮箱。",
     "sendCode": "发送验证码",
+    "sendingCode": "发送中…",
     "submitWithCode": "验证并登录",
     "providerAuthenticator": "身份验证器应用",
     "providerEmail": "邮箱",
     "providerDuo": "Duo",
     "providerYubiKey": "YubiKey",
-    "providerUnknown": "其他"
+    "providerUnknown": "其他",
+    "changeAccount": "更换账号",
+    "sessionNote": "主密码只会直接传给 Bitwarden CLI，Deskwarden 不会保存它。"
   },
   "unlock": {
     "title": "解锁密码库",
+    "subtitle": "输入主密码以解密并同步你的条目。",
+    "account": "当前账号：{{email}}",
     "password": "主密码",
-    "submit": "解锁",
-    "preparing": "正在解锁并同步密码库…"
+    "passwordPlaceholder": "输入主密码",
+    "submit": "解锁密码库",
+    "unlocking": "正在解锁…",
+    "preparing": "正在解密并同步——可能需要几秒钟。",
+    "signOut": "退出登录",
+    "signingOut": "正在退出…"
+  },
+  "validation": {
+    "emailRequired": "请输入邮箱地址。",
+    "emailInvalid": "请输入有效的邮箱地址。",
+    "passwordRequired": "请输入主密码。"
   },
   "search": {
-    "placeholder": "搜索密码库条目…"
+    "placeholder": "搜索密码库…",
+    "clear": "清空搜索"
   },
   "emptyState": {
+    "noItems": "密码库为空",
+    "noItemsHint": "在 Bitwarden 中添加条目并同步后，就会显示在这里。",
     "noResults": "没有匹配的条目",
-    "noItems": "密码库为空"
+    "noResultsHint": "没有与“{{query}}”匹配的条目，试试名称、用户名或网址。",
+    "loadFailed": "无法加载密码库",
+    "loadFailedHint": "请检查 Bitwarden CLI 连接后重试。",
+    "retry": "重试"
   },
-  "filling": "填充中…",
-  "navigation": "↑↓ 选择 · Enter 密码 · Ctrl+Enter 账号+密码 · Esc 关闭",
+  "types": {
+    "login": "登录",
+    "secureNote": "安全笔记",
+    "card": "银行卡",
+    "identity": "身份信息",
+    "sshKey": "SSH 密钥",
+    "other": "条目",
+    "favorite": "收藏"
+  },
+  "footer": {
+    "navigate": "选择",
+    "fill": "填充",
+    "fillBoth": "账号+密码",
+    "close": "关闭",
+    "count_other": "{{count}} 个条目",
+    "results": "{{shown}} / {{total}} 条"
+  },
+  "filling": "正在填充密码…",
+  "fillingHint": "正在从 Bitwarden 获取密码…",
   "autofill": {
     "noUsername": "该条目没有用户名。",
     "noPassword": "该条目没有密码。",
@@ -126,6 +171,7 @@
     "officialNote": "在 Bitwarden clients 发布页下载 `bw-windows-*.zip`，解压 `bw.exe` 到 PATH 中的目录——或者直接告诉 Deskwarden 它在哪（见下方）。",
     "nodeMissing": "未安装 Node.js。请先从 nodejs.org 安装 LTS，再执行 npm 命令。",
     "restart": "安装后重启 Deskwarden（CLI 在启动时检测），然后重新检查。",
+    "moreOptions": "查找位置与自定义路径",
     "retest": "我已安装，重新检查",
     "override": "安装在了非常规位置？在 `%APPDATA%\\deskwarden\\deskwarden.toml` 中设置 `[vault] bw_path = \"C:\\\\path\\\\bw.exe\"`，或设置环境变量 `DESKWARDEN_BW_PATH`。",
     "copy": "复制",

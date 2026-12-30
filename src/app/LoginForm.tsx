@@ -3,20 +3,33 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import { KeyRound, LockKeyhole, Mail, ShieldCheck, Smartphone, Usb } from 'lucide-react';
 
 import { vaultLogin } from '../lib/settings';
 import { parseError } from '../lib/errors/schema';
 import { useErrorHandler } from '../lib/errors/useErrorHandler';
+import { cn } from '../lib/utils';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { PasswordInput } from '../components/ui/password-input';
 import type { LoginOutcome, TwoFactorProvider } from '../lib/types';
 
-const schema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+/**
+ * Validation messages are i18n keys so they re-render in the active language.
+ * The form is `noValidate`; zod owns all user-facing validation.
+ */
+const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'vault:validation.emailRequired')
+    .email('vault:validation.emailInvalid'),
+  password: z.string().min(1, 'vault:validation.passwordRequired'),
   code: z.string().optional(),
 });
-type FormValues = z.infer<typeof schema>;
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 /**
  * i18n key per two-step provider id (Bitwarden's `TwoFactorProviderType`:
@@ -35,9 +48,18 @@ const EMAIL_METHOD = 1;
 /** The provider used unless the user picks another one. */
 const DEFAULT_METHOD = 0;
 
+/** Small provider glyph shown next to each verification method. */
+function ProviderIcon({ method }: { method: number }) {
+  if (method === 0) return <Smartphone className="h-3.5 w-3.5" aria-hidden />;
+  if (method === 1) return <Mail className="h-3.5 w-3.5" aria-hidden />;
+  if (method === 2) return <ShieldCheck className="h-3.5 w-3.5" aria-hidden />;
+  if (method === 3) return <Usb className="h-3.5 w-3.5" aria-hidden />;
+  return <KeyRound className="h-3.5 w-3.5" aria-hidden />;
+}
+
 interface LoginFormProps {
   defaultEmail?: string;
-  onSuccess: () => void;
+  onSuccess: (email: string) => void;
 }
 
 /**
@@ -49,8 +71,7 @@ interface LoginFormProps {
  * * no challenge → the account has no two-step verification.
  * * `VAULT_TWO_FACTOR_REQUIRED` → a code is missing (the CLI picked the
  *   account's only provider) or the account has several providers and the
- *   user has to choose one. Either way the provider picker and the code
- *   field appear.
+ *   user has to choose one. Either way the verification step appears.
  * * `VAULT_TWO_FACTOR_METHOD_UNAVAILABLE` → the chosen method is not
  *   enrolled; the picker stays so another one can be tried.
  */
@@ -63,22 +84,29 @@ export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const { register, handleSubmit, watch, setValue, setFocus } = useForm<FormValues>({
-    resolver: zodResolver(schema),
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    setFocus,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
     defaultValues: { email: defaultEmail, password: '', code: '' },
   });
 
   /** Apply a successful (non-error) login outcome. */
-  const applyOutcome = (outcome: LoginOutcome) => {
+  const applyOutcome = (outcome: LoginOutcome, email: string) => {
     if (outcome.status === 'loggedIn') {
-      onSuccess();
+      onSuccess(email);
       return;
     }
     setCodeSent(true);
     setFocus('code');
   };
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = async (values: LoginFormValues) => {
     setSubmitting(true);
     setCodeSent(false);
     try {
@@ -92,24 +120,27 @@ export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
         challenge ? method : undefined,
         challenge ? values.code || undefined : undefined
       );
-      applyOutcome(outcome);
+      applyOutcome(outcome, values.email);
     } catch (e: unknown) {
       // Structured 2FA: parse via the shared zod schema (consistent with
       // useErrorHandler) and detect the providers list in the context.
       const parsed = parseError(e);
       if (parsed.code === 'VAULT_TWO_FACTOR_REQUIRED') {
+        // Reaching the verification step is expected, not an error: switch to
+        // the code form without an error toast.
         const list = (parsed.context?.providers as TwoFactorProvider[] | undefined) ?? [];
         setProviders(list);
         setValue('code', '');
-        setFocus('code');
       } else if (
         parsed.code === 'VAULT_TWO_FACTOR_INVALID' ||
         parsed.code === 'VAULT_TWO_FACTOR_METHOD_UNAVAILABLE'
       ) {
         // Keep the provider picker and the code field for a retry.
         setValue('code', '');
+        handleError(e);
+      } else {
+        handleError(e);
       }
-      handleError(e);
     } finally {
       setSubmitting(false);
     }
@@ -119,11 +150,11 @@ export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
   const onSendCode = async () => {
     const email = watch('email');
     const password = watch('password');
-    if (!email || !password) return;
     setSending(true);
+    setCodeSent(false);
     try {
       const outcome = await vaultLogin(email, password, EMAIL_METHOD, undefined);
-      applyOutcome(outcome);
+      applyOutcome(outcome, email);
     } catch (e: unknown) {
       handleError(e);
     } finally {
@@ -131,71 +162,173 @@ export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
     }
   };
 
+  /** Leave the verification step and go back to the credentials. */
+  const resetChallenge = () => {
+    setProviders([]);
+    setCodeSent(false);
+    setValue('code', '');
+    setFocus('password');
+  };
+
   const pending = providers.length > 0;
-  const ready = Boolean(watch('email')) && Boolean(watch('password'));
+  const currentEmail = watch('email');
+  const ready = Boolean(currentEmail) && Boolean(watch('password'));
+  const emailError = errors.email?.message ? t(errors.email.message) : undefined;
+  const passwordError = errors.password?.message ? t(errors.password.message) : undefined;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{t('vault:login.title')}</h2>
-      <label className="flex flex-col gap-1 text-sm">
-        <span>{t('vault:login.email')}</span>
-        <Input type="email" autoComplete="email" {...register('email')} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        <span>{t('vault:login.password')}</span>
-        <Input type="password" autoComplete="current-password" {...register('password')} />
-      </label>
-
-      {pending && (
-        <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-[var(--color-border)] p-3 text-sm">
-          <span className="font-medium">{t('vault:login.twoFactorMethod')}</span>
-          <div className="flex flex-wrap gap-2">
-            {providers.map((p) => (
-              <Button
-                key={p.method}
-                type="button"
-                size="sm"
-                variant={method === p.method ? 'primary' : 'outline'}
-                onClick={() => {
-                  setMethod(p.method);
-                  setCodeSent(false);
-                }}
-              >
-                {t(PROVIDER_LABEL_KEYS[p.method] ?? 'vault:login.providerUnknown')}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {pending && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span>{t('vault:login.twoFactor')}</span>
-          <Input inputMode="numeric" autoComplete="one-time-code" {...register('code')} />
-        </label>
-      )}
-
-      {codeSent && (
-        <span className="text-xs text-[var(--color-muted-foreground)]">
-          {t('vault:login.twoFactorCodeSent')}
+    <div className="border-border bg-card shadow-card animate-slide-up rounded-2xl border p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="bg-primary-soft text-primary-soft-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+          <LockKeyhole className="h-5 w-5" aria-hidden />
         </span>
-      )}
-
-      <div className="flex items-center gap-2">
-        <Button type="submit" disabled={submitting || !ready}>
-          {pending ? t('vault:login.submitWithCode') : t('vault:login.submit')}
-        </Button>
-        {pending && method === EMAIL_METHOD && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={sending || submitting || !ready}
-            onClick={onSendCode}
-          >
-            {t('vault:login.sendCode')}
-          </Button>
-        )}
+        <div className="min-w-0">
+          <h2 className="text-lg leading-tight font-semibold tracking-tight">
+            {t('vault:login.title')}
+          </h2>
+          {!pending && (
+            <p className="text-muted-foreground mt-0.5 text-[13px] leading-snug">
+              {t('vault:login.subtitle')}
+            </p>
+          )}
+        </div>
       </div>
-    </form>
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3">
+        {!pending ? (
+          <>
+            <Field label={t('vault:login.email')} htmlFor="login-email" error={emailError}>
+              <Input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                placeholder={t('vault:login.emailPlaceholder')}
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? 'login-email-error' : undefined}
+                {...register('email')}
+              />
+            </Field>
+            <Field label={t('vault:login.password')} htmlFor="login-password" error={passwordError}>
+              <PasswordInput
+                id="login-password"
+                autoComplete="current-password"
+                placeholder={t('vault:login.passwordPlaceholder')}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={passwordError ? 'login-password-error' : undefined}
+                {...register('password')}
+              />
+            </Field>
+            <Button
+              type="submit"
+              className="mt-1 w-full"
+              loading={submitting}
+              disabled={submitting || !ready}
+            >
+              {submitting ? t('vault:login.signingIn') : t('vault:login.submit')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <div className="border-border bg-muted/50 flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
+              <span className="flex min-w-0 items-center gap-2">
+                <Mail className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="truncate text-[13px] font-medium">{currentEmail}</span>
+              </span>
+              <button
+                type="button"
+                onClick={resetChallenge}
+                className="text-primary hover:bg-primary-soft focus-visible:ring-ring shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {t('vault:login.changeAccount')}
+              </button>
+            </div>
+
+            <Alert variant="info" className="py-2">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span className="text-xs leading-relaxed">{t('vault:login.twoFactorHint')}</span>
+            </Alert>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-foreground text-[13px] leading-none font-medium">
+                {t('vault:login.twoFactorMethod')}
+              </span>
+              <div
+                role="group"
+                aria-label={t('vault:login.twoFactorMethod')}
+                className="flex flex-wrap gap-1.5"
+              >
+                {providers.map((p) => (
+                  <button
+                    key={p.method}
+                    type="button"
+                    aria-pressed={method === p.method}
+                    onClick={() => {
+                      setMethod(p.method);
+                      setCodeSent(false);
+                    }}
+                    className={cn(
+                      'focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                      method === p.method
+                        ? 'border-primary/40 bg-primary-soft text-primary-soft-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                    )}
+                  >
+                    <ProviderIcon method={p.method} />
+                    {t(PROVIDER_LABEL_KEYS[p.method] ?? 'vault:login.providerUnknown')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Field label={t('vault:login.twoFactor')} htmlFor="login-code">
+              <Input
+                id="login-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                placeholder={t('vault:login.codePlaceholder')}
+                {...register('code')}
+              />
+            </Field>
+
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                className="flex-1"
+                loading={submitting}
+                disabled={submitting || sending || !ready}
+              >
+                {t('vault:login.submitWithCode')}
+              </Button>
+              {method === EMAIL_METHOD && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={sending}
+                  disabled={sending || submitting || !ready}
+                  onClick={onSendCode}
+                >
+                  {sending ? t('vault:login.sendingCode') : t('vault:login.sendCode')}
+                </Button>
+              )}
+            </div>
+
+            {codeSent && (
+              <p role="status" className="text-muted-foreground text-xs leading-snug">
+                {t('vault:login.twoFactorCodeSent')}
+              </p>
+            )}
+          </>
+        )}
+      </form>
+
+      {!pending && (
+        <p className="text-muted-foreground mt-4 flex items-start gap-1.5 text-[11px] leading-relaxed">
+          <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+          {t('vault:login.sessionNote')}
+        </p>
+      )}
+    </div>
   );
 }

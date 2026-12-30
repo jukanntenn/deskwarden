@@ -43,6 +43,8 @@ src-tauri/gen/schemas/
 
 # Test / build artifacts
 coverage/
+test-results/
+playwright-report/
 *.tsbuildinfo
 __pycache__/
 

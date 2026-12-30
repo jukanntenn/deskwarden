@@ -36,4 +36,13 @@ describe('installOptions', () => {
     const opts = installOptions({ ...none, choco: true });
     expect(opts[recommendedIndex(opts)].channel).toBe('choco');
   });
+
+  it('falls back to the first option when nothing is available', () => {
+    expect(
+      recommendedIndex([
+        { channel: 'npm', command: 'npm i -g', available: false, needsNode: true },
+        { channel: 'official', command: null, available: false, needsNode: false },
+      ])
+    ).toBe(0);
+  });
 });
