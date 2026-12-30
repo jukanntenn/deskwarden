@@ -9,7 +9,7 @@ Deskwarden is a Bitwarden quick-fill menu that appears near the cursor on Window
 
 - **`src-tauri/`** — Rust backend (Tauri 2), organized by domain: `vault/` (bw.exe wrapper + cipher models + cache), `secrets/` (DPAPI-wrapped secrets + zeroize), `autofill/` (Win32 `SendInput` injection), `overlay/`, `hotkey/`, `tray/`, `config/`, `telemetry/`, `commands/`. Every Bitwarden operation spawns a short-lived `bw.exe` process; decrypted vault data lives only inside that process.
 - **`src/`** — React 19 frontend (Vite 8, Tailwind CSS 4, @base-ui/react). Split into `app/` (main window: login/unlock/settings) and `overlay/` (cursor-anchored quick-fill menu), sharing `components/ui/`, `lib/`, and `locales/`.
-- **`specs/deskwarden/`** — Design documentation: `architecture.md`, `subsystems/` (per-domain reference), `decisions/` (decision records). Start with `specs/deskwarden/README.md`; follow `specs/deskwarden/AGENTS.md` when editing docs (word budgets are enforced by `scripts/check_doc_budget.py`).
+- **`docs/`** — Design documentation, flat: `architecture.md`, per-domain references (`vault.md`, `security.md`, `overlay.md`, `autofill.md`, `config.md`, `errors.md`, `i18n.md`, `telemetry.md`, `frontend.md`, `packaging.md`), `decision-*.md` records, `development.md`, `glossary.md`. Start with `docs/README.md`; follow `docs/AGENTS.md` when editing docs (word budgets are enforced by `scripts/check_doc_budget.py`).
 
 ## Commands
 
@@ -81,27 +81,27 @@ src-tauri/src/
   error.rs                Unified AppError + AppResult (thiserror, manual serde)
   hardening.rs            secmem-proc process hardening (hardening feature gate)
   i18n.rs                 Backend i18n (tray menu translations)
-  vault/                  Cipher domain (see specs/deskwarden/subsystems/vault.md)
+  vault/                  Cipher domain (see docs/vault.md)
     cli.rs                bw.exe thin wrapper (status/login/unlock/lock/logout/sync/list/get)
     session.rs            Session key lifecycle (DPAPI-wrapped, BW_SESSION env injection)
     models.rs             CipherResponse / LoginResponse / CipherSummary (passwords stripped)
     cache.rs              Vault summary cache + warmup-after-unlock
-  secrets/                Secret protection layer (see specs/deskwarden/subsystems/security.md)
+  secrets/                Secret protection layer (see docs/security.md)
     secret.rs             SecretString / SecretBytes (DPAPI CryptProtectMemory-wrapped)
     zero.rs               zeroize helpers
-  autofill/               Fill injection (see specs/deskwarden/subsystems/autofill.md)
+  autofill/               Fill injection (see docs/autofill.md)
     mod.rs                inject_action top-level interface
     sequence.rs           AutofillAction enum (Username / Password / UsernameThenPassword)
     injector.rs           Win32 SendInput (UTF-16 + batched, mirrors official autotype)
-  overlay/                Overlay window management (see specs/deskwarden/subsystems/overlay.md)
+  overlay/                Overlay window management (see docs/overlay.md)
     mod.rs                summon / hide / toggle
     position.rs           Pure fn compute_popup_position (unit-testable)
   hotkey/mod.rs           Global shortcut register/reregister
   tray/mod.rs             System tray icon + i18n menu
-  config/                 Config management (see specs/deskwarden/subsystems/config.md)
+  config/                 Config management (see docs/config.md)
     mod.rs                DeskwardenConfig + load/save/default + validate
     migration.rs          Version migration
-  telemetry/              Observability/logging (see specs/deskwarden/subsystems/telemetry.md)
+  telemetry/              Observability/logging (see docs/telemetry.md)
     logging.rs            Dual-layer (stdout + JSON file, daily rotation)
     redact.rs             Sensitive-field redacting FormatFields
     metrics.rs            AtomicU64 business counters
@@ -120,9 +120,9 @@ src/
   lib/                    state, i18n, settings, errors, utils
   locales/{en,zh}/        i18n resources (common/vault/errors/settings namespaces)
   styles/                 theme.css (Tailwind v4 @theme) + index.css
-specs/deskwarden/         Design documentation (architecture, subsystems, decisions)
+docs/                     Design documentation (architecture, domain reference, decisions)
 site/                     Marketing site (pnpm workspace member; own prek.toml)
-scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / release) + local-ci.ps1 (local Actions validation)
+scripts/                  Python tooling (sync-agents / sync_version / ensure_frontend_dist / check_doc_budget / release) + local-ci.ps1 (local Actions validation)
 skills/releasing/          Release runbook for AI agents (SKILL.md)
 prek.toml                 Quality-gate single source of truth (workspace root)
 .claude/ .zcode/ .codex/ .opencode/   AI tool hooks (thin prek adapters)

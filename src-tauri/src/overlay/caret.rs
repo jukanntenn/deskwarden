@@ -13,7 +13,7 @@
 //! So we cascade: UIA first (covers the stacks `rcCaret` cannot see),
 //! `GetGUIThreadInfo` next (covers the classic Win32 stacks cheaply), then the
 //! mouse cursor as the final fallback. The cascade is described in
-//! `specs/deskwarden/subsystems/overlay.md`.
+//! `docs/overlay.md`.
 
 use crate::overlay::position::PhysicalCursor;
 

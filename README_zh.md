@@ -55,7 +55,7 @@ prek install            # 安装 git 钩子（pre-commit + pre-push + commit-msg
 prek run --all-files    # 手动运行所有钩子
 ```
 
-格式化、lint 与检查（prettier、oxlint、tsc、rustfmt、cargo clippy、测试）统一定义在 `prek.toml` 及其工作区配置中，CI 运行相同的 prek 命令。详见 [`specs/deskwarden/development.md`](./specs/deskwarden/development.md)。
+格式化、lint 与检查（prettier、oxlint、tsc、rustfmt、cargo clippy、测试）统一定义在 `prek.toml` 及其工作区配置中，CI 运行相同的 prek 命令。详见 [`docs/development.md`](./docs/development.md)。
 
 ## 项目结构
 
@@ -76,7 +76,7 @@ src/                    React 19 前端（Vite、Tailwind v4、base-ui）
   components/ui/        base-ui 基础组件
   lib/                  state、i18n、errors、utils
   locales/              en / zh 翻译命名空间
-specs/deskwarden/       设计文档（架构、子系统、决策）
+docs/                   设计文档（架构、领域参考、决策）
 ```
 
 ## 工作原理
@@ -96,7 +96,7 @@ specs/deskwarden/       设计文档（架构、子系统、决策）
 
 ## 规格文档
 
-设计文档位于 [`specs/deskwarden/`](./specs/deskwarden/)。建议从 [architecture.md](./specs/deskwarden/architecture.md) 开始，再看[子系统](./specs/deskwarden/subsystems/README.md)与[决策记录](./specs/deskwarden/decisions/README.md)。
+设计文档位于 [`docs/`](./docs/)。建议从 [architecture.md](./docs/architecture.md) 开始，再看[文档索引](./docs/README.md)中的领域参考与决策记录。
 
 ## 许可证
 

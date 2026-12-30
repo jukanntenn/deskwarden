@@ -1,7 +1,7 @@
 # Deskwarden 发版规范（RELEASE.md）
 
 > 版本: 1.0.0 · 最后更新: 2026-12-27 · 状态: 已批准
-> 对应规范: specs/12（打包/分发/更新）、specs/13（质量/CI）
+> 设计文档: [docs/packaging.md](docs/packaging.md)（打包/分发/更新）、[docs/development.md](docs/development.md)（质量/CI）
 > 配套: `skills/releasing/SKILL.md`（Agent 发版操作手册）、`scripts/local-ci.ps1`（本地验证）
 
 ## 1. 机制底座：社区广泛采纳的发版机制

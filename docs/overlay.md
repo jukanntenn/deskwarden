@@ -1,6 +1,6 @@
 # Overlay
 
-`overlay/` 负责光标附近的填充菜单窗口：何时显示、显示在哪、如何获得与失去焦点。窗口几何全部在 Rust 侧以物理像素计算，WebView 只渲染内部 UI（见 [frontend.md](frontend.md)）；取舍见 [decisions/overlay-geometry.md](../decisions/overlay-geometry.md)。
+`overlay/` 负责光标附近的填充菜单窗口：何时显示、显示在哪、如何获得与失去焦点。窗口几何全部在 Rust 侧以物理像素计算，WebView 只渲染内部 UI（见 [frontend.md](frontend.md)）；取舍见 [decision-overlay-geometry.md](decision-overlay-geometry.md)。
 
 ## 窗口与默认值
 

@@ -55,7 +55,7 @@ prek install            # Install git hooks (pre-commit + pre-push + commit-msg)
 prek run --all-files    # Run all hooks manually
 ```
 
-Formatting, linting and checks (prettier, oxlint, tsc, rustfmt, cargo clippy, tests) are defined in `prek.toml` and its workspace configs; CI runs the same prek commands. See [`specs/deskwarden/development.md`](./specs/deskwarden/development.md).
+Formatting, linting and checks (prettier, oxlint, tsc, rustfmt, cargo clippy, tests) are defined in `prek.toml` and its workspace configs; CI runs the same prek commands. See [`docs/development.md`](./docs/development.md).
 
 ## Project Structure
 
@@ -76,7 +76,7 @@ src/                    React 19 frontend (Vite, Tailwind v4, base-ui)
   components/ui/        base-ui primitives
   lib/                  state, i18n, errors, utils
   locales/              en / zh translation namespaces
-specs/deskwarden/       Design documentation (architecture, subsystems, decisions)
+docs/                   Design documentation (architecture, domain reference, decisions)
 ```
 
 ## How it works
@@ -96,7 +96,7 @@ The ~4s cost of each `bw` spawn is accepted as the price of the CLI-wrapper arch
 
 ## Specifications
 
-The design documentation lives in [`specs/deskwarden/`](./specs/deskwarden/). Start with [architecture.md](./specs/deskwarden/architecture.md), then the [subsystems](./specs/deskwarden/subsystems/README.md) and [decisions](./specs/deskwarden/decisions/README.md).
+The design documentation lives in [`docs/`](./docs/). Start with [architecture.md](./docs/architecture.md), then the [docs index](./docs/README.md) for the domain references and decision records.
 
 ## License
 

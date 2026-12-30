@@ -36,7 +36,7 @@ AI 工具钩子（`.claude/`、`.zcode/`、`.codex/`、`.opencode/`）只是 pre
 ## CI
 
 - `.github/workflows/quality.yml`：PR 与 push 到 main 触发（忽略仅文档改动）；`frontend` job 在 ubuntu 跑 `prek run --all-files --skip src-tauri/`，`rust` job 在 windows-latest 跑 `prek run --all-files src-tauri/`，两者都补跑 pre-push 阶段。
-- `.github/workflows/release.yml`：标签触发的发布流水线，见 [packaging.md](subsystems/packaging.md)。
+- `.github/workflows/release.yml`：标签触发的发布流水线，见 [packaging.md](packaging.md)。
 - 发布前本地验证：`scripts/local-ci.ps1`（actionlint + act 对 workflow 的 dry-run 与 metadata job 实跑），步骤见 `RELEASE.md`。
 
 ## 脚本

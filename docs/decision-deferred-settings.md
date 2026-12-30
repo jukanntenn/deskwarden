@@ -25,4 +25,4 @@ Status: implemented
 ## Consequences
 
 - 用户修改这些设置会被保存并回显，但不改变行为。
-- 接线时同一提交内更新 [config.md](../subsystems/config.md) 的“运行时消费”列与相关 subsystem 页（[overlay.md](../subsystems/overlay.md)、[frontend.md](../subsystems/frontend.md)、[packaging.md](../subsystems/packaging.md)、[security.md](../subsystems/security.md)）；主题切换需同时驱动 `.dark` 类与 `themeAtom`，自动锁定需新增锁定流程与设置页测试。
+- 接线时同一提交内更新 [config.md](config.md) 的“运行时消费”列与相关 subsystem 页（[overlay.md](overlay.md)、[frontend.md](frontend.md)、[packaging.md](packaging.md)、[security.md](security.md)）；主题切换需同时驱动 `.dark` 类与 `themeAtom`，自动锁定需新增锁定流程与设置页测试。

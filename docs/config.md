@@ -1,6 +1,6 @@
 # 配置
 
-配置分两层：TOML 静态配置由 Rust 启动时读取并校验；动态偏好写入 `tauri-plugin-store` 的 JSON 文件，前端经 `settings_*` 命令读写。两层都不保存秘密（会话密钥只在内存，见 [security.md](security.md)）。未接线字段的取舍见 [decisions/deferred-settings.md](../decisions/deferred-settings.md)。
+配置分两层：TOML 静态配置由 Rust 启动时读取并校验；动态偏好写入 `tauri-plugin-store` 的 JSON 文件，前端经 `settings_*` 命令读写。两层都不保存秘密（会话密钥只在内存，见 [security.md](security.md)）。未接线字段的取舍见 [decision-deferred-settings.md](decision-deferred-settings.md)。
 
 ## TOML 静态配置
 

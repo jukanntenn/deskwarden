@@ -128,14 +128,14 @@ pass_filenames = false
 groups = ["check"]
 stages = ["pre-commit"]
 
-# Design docs under specs/deskwarden must stay within the budgets declared in
-# specs/deskwarden/doc-budgets.json (targets + ceilings, prose-word counts).
+# Design docs under docs/ must stay within the budgets declared in
+# docs/doc-budgets.json (targets + ceilings, prose-word counts).
 [[repos.hooks]]
 id = "doc-budget"
 name = "design doc word budgets"
 entry = "python scripts/check_doc_budget.py"
 language = "system"
-files = "^specs/deskwarden/.*\\.md$"
+files = "^docs/.*\\.md$"
 pass_filenames = false
 groups = ["check"]
 stages = ["pre-commit"]

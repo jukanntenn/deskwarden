@@ -23,4 +23,4 @@ Status: implemented
 
 - 应用完全退出后必须重新输入主密码；`bw unlock` 产出的会话不跨进程复用。
 - `SAME_PROCESS` 只保证同一进程可解密，不防御以同一用户身份调试或注入本进程的攻击者；需要更强防护的用户必须自行以 `--features hardening` 构建。
-- `auto_lock` 设置只持久化不生效，相关接线需同时更新 [config.md](../subsystems/config.md) 与 [security.md](../subsystems/security.md)。
+- `auto_lock` 设置只持久化不生效，相关接线需同时更新 [config.md](config.md) 与 [security.md](security.md)。

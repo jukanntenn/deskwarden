@@ -1,6 +1,6 @@
 # 架构
 
-改 `src-tauri/` 或跨窗口行为前先读本页；领域细节在 [subsystems/](subsystems/README.md)，取舍在 [decisions/](decisions/README.md)。
+改 `src-tauri/` 或跨窗口行为前先读本页；领域细节见 [README.md](README.md) 的文档地图，取舍见各 `decision-*.md`。
 
 ## 组成
 
@@ -45,11 +45,11 @@
 | 主窗口 | `main` | 700×520，初始隐藏、有边框、居中 | 登录/解锁/设置；关闭即隐藏 |
 | overlay | `overlay` | 420×400（store 可覆盖）、透明、无阴影、置顶、不占任务栏、URL `index.html#overlay` | 召唤时由 Rust 设置尺寸与位置；失焦隐藏 |
 
-overlay 显示与隐藏只复用同一窗口，不销毁重建。失焦策略：召唤后 1000 ms 宽限期内忽略 `Focused(false)`，宽限期结束时再校验前台是否确为 overlay，不是则隐藏；宽限期外立即隐藏。详见 [overlay.md](subsystems/overlay.md)。
+overlay 显示与隐藏只复用同一窗口，不销毁重建。失焦策略：召唤后 1000 ms 宽限期内忽略 `Focused(false)`，宽限期结束时再校验前台是否确为 overlay，不是则隐藏；宽限期外立即隐藏。详见 [overlay.md](overlay.md)。
 
 ## 命令与事件边界
 
-前端只通过 `src/lib/settings.ts` 的封装调用 16 个命令，全部返回 `AppResult`（见 [errors.md](subsystems/errors.md)）：
+前端只通过 `src/lib/settings.ts` 的封装调用 16 个命令，全部返回 `AppResult`（见 [errors.md](errors.md)）：
 
 | 域 | 命令 |
 | --- | --- |
@@ -68,9 +68,9 @@ overlay 显示与隐藏只复用同一窗口，不销毁重建。失焦策略：
 
 - 会话密钥只存在于 Rust 进程内（`vault::session`）：登录/解锁成功写入，锁定、登出或 CLI 报未登录时清除。前端拿不到会话密钥，也拿不到密码。
 - 登录/解锁成功后先把摘要缓存预热完，再发 `unlocked`，避免首次召唤付冷启动成本（`bw` 各命令实测 3–6 s）。预热失败只记 warn，不阻断状态切换。
-- 列表缓存采用 stale-while-revalidate：命中即返回（即使过期），过期时后台刷新；后台刷新任务每 60 s 检查一次，仅在持有会话且缓存过期时刷新，进程内单实例。见 [vault.md](subsystems/vault.md)。
-- 填充路径不经过前端取值：`autofill_inject(item_id, action)` 由 Rust 用 `bw get` 取用户名/密码，在进程内完成还原焦点与键入。见 [autofill.md](subsystems/autofill.md)。
-- 配置分两层：TOML 静态配置（启动时加载，可 `config_reload`）与 store 动态偏好（`settings_*` 命令）；见 [config.md](subsystems/config.md)。
+- 列表缓存采用 stale-while-revalidate：命中即返回（即使过期），过期时后台刷新；后台刷新任务每 60 s 检查一次，仅在持有会话且缓存过期时刷新，进程内单实例。见 [vault.md](vault.md)。
+- 填充路径不经过前端取值：`autofill_inject(item_id, action)` 由 Rust 用 `bw get` 取用户名/密码，在进程内完成还原焦点与键入。见 [autofill.md](autofill.md)。
+- 配置分两层：TOML 静态配置（启动时加载，可 `config_reload`）与 store 动态偏好（`settings_*` 命令）；见 [config.md](config.md)。
 
 ## 扩展点与测试缝
 

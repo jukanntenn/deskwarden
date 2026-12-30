@@ -1,6 +1,6 @@
 # Vault
 
-`vault/` 封装 Bitwarden CLI：定位 `bw.exe`、构造命令、解析 `--response` 信封、维护进程内会话与摘要缓存，并向命令层提供 `vault_*` 命令。取舍见 [decisions/spawn-cli-not-serve.md](../decisions/spawn-cli-not-serve.md)。
+`vault/` 封装 Bitwarden CLI：定位 `bw.exe`、构造命令、解析 `--response` 信封、维护进程内会话与摘要缓存，并向命令层提供 `vault_*` 命令。取舍见 [decision-spawn-cli-not-serve.md](decision-spawn-cli-not-serve.md)。
 
 ## 定位 `bw.exe`
 
@@ -103,4 +103,4 @@
 - `CipherResponse`、`LoginResponse`、`LoginUriResponse`、`FieldResponse` 只用于解析 `bw list items` 与 `bw get item`；`FieldType` 映射 2 = Boolean、3 = Linked，其余按文本。
 - `TwoFactorProvider { method: u8, name: String }` 随 `VaultTwoFactorRequired` 的 context 下发。
 
-缓存与登录/解锁的取舍见 [decisions/spawn-cli-not-serve.md](../decisions/spawn-cli-not-serve.md)。
+缓存与登录/解锁的取舍见 [decision-spawn-cli-not-serve.md](decision-spawn-cli-not-serve.md)。

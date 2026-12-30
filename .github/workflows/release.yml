@@ -30,7 +30,7 @@ jobs:
 
       # Strict semver gate + consistency gate: the tag must be v-prefixed
       # semver AND equal the version in package.json / Cargo.toml /
-      # tauri.conf.json (see specs/deskwarden/subsystems/packaging.md). A tag
+      # tauri.conf.json (see docs/packaging.md). A tag
       # that disagrees with the repo fails the workflow instead of producing
       # a mismatched release.
       #

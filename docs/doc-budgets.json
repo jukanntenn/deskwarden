@@ -1,0 +1,86 @@
+{
+  "docs/AGENTS.md": {
+    "target": 700,
+    "ceiling": 800
+  },
+  "docs/architecture.md": {
+    "target": 1250,
+    "ceiling": 1425
+  },
+  "docs/decision-current-user-nsis.md": {
+    "target": 375,
+    "ceiling": 425
+  },
+  "docs/decision-deferred-settings.md": {
+    "target": 400,
+    "ceiling": 450
+  },
+  "docs/decision-memory-only-session.md": {
+    "target": 425,
+    "ceiling": 500
+  },
+  "docs/decision-overlay-geometry.md": {
+    "target": 475,
+    "ceiling": 550
+  },
+  "docs/decision-sendinput-autofill.md": {
+    "target": 450,
+    "ceiling": 525
+  },
+  "docs/decision-spawn-cli-not-serve.md": {
+    "target": 400,
+    "ceiling": 450
+  },
+  "docs/development.md": {
+    "target": 575,
+    "ceiling": 650
+  },
+  "docs/glossary.md": {
+    "target": 475,
+    "ceiling": 550
+  },
+  "docs/README.md": {
+    "target": 700,
+    "ceiling": 775
+  },
+  "docs/autofill.md": {
+    "target": 675,
+    "ceiling": 775
+  },
+  "docs/config.md": {
+    "target": 825,
+    "ceiling": 925
+  },
+  "docs/errors.md": {
+    "target": 525,
+    "ceiling": 600
+  },
+  "docs/frontend.md": {
+    "target": 825,
+    "ceiling": 925
+  },
+  "docs/i18n.md": {
+    "target": 300,
+    "ceiling": 350
+  },
+  "docs/overlay.md": {
+    "target": 900,
+    "ceiling": 1025
+  },
+  "docs/packaging.md": {
+    "target": 700,
+    "ceiling": 800
+  },
+  "docs/security.md": {
+    "target": 775,
+    "ceiling": 875
+  },
+  "docs/telemetry.md": {
+    "target": 500,
+    "ceiling": 575
+  },
+  "docs/vault.md": {
+    "target": 1475,
+    "ceiling": 1675
+  }
+}

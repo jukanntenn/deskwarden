@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Check word budgets for the design specs under ``specs/deskwarden/``.
+"""Check word budgets for the design docs under ``docs/``.
 
-The manifest ``specs/deskwarden/doc-budgets.json`` is the single home for
+The manifest ``docs/doc-budgets.json`` is the single home for
 every documented file's ``target`` and ``ceiling``. This script fails when:
 
-* a Markdown file under ``specs/deskwarden/`` has no budget entry;
+* a Markdown file under ``docs/`` has no budget entry;
 * a budget entry names a file that does not exist;
 * a file exceeds its ceiling;
 * an entry is malformed (missing/negative values, ``target > ceiling``).
@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SPECS = ROOT / "specs" / "deskwarden"
-MANIFEST = SPECS / "doc-budgets.json"
+DOCS = ROOT / "docs"
+MANIFEST = DOCS / "doc-budgets.json"
 
 FENCE_RE = re.compile(r"^```.*?^```\s*$", re.DOTALL | re.MULTILINE)
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
@@ -50,7 +50,7 @@ def check() -> int:
         return 2
 
     errors: list[str] = []
-    documented = {p.relative_to(ROOT).as_posix() for p in SPECS.rglob("*.md")}
+    documented = {p.relative_to(ROOT).as_posix() for p in DOCS.rglob("*.md")}
 
     for rel in sorted(documented - manifest.keys()):
         errors.append(f"{rel}: no budget entry")

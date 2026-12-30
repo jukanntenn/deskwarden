@@ -1,6 +1,6 @@
 # Autofill
 
-`autofill/` 把用户名、密码或两者键入目标输入框。秘密由 Rust 通过 `bw get` 解析，WebView 只提供 `item_id` 与动作；取舍见 [decisions/sendinput-autofill.md](../decisions/sendinput-autofill.md)。
+`autofill/` 把用户名、密码或两者键入目标输入框。秘密由 Rust 通过 `bw get` 解析，WebView 只提供 `item_id` 与动作；取舍见 [decision-sendinput-autofill.md](decision-sendinput-autofill.md)。
 
 ## 动作与序列
 

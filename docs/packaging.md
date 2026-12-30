@@ -1,6 +1,6 @@
 # 打包与更新
 
-构建产物是 Windows NSIS 安装包，更新走 Tauri 官方 updater 与 GitHub Releases。完整发版流程、预发布规则与本地验证见仓库根目录的 `RELEASE.md`；本页记录与实现直接相关的事实，取舍见 [decisions/current-user-nsis.md](../decisions/current-user-nsis.md)。
+构建产物是 Windows NSIS 安装包，更新走 Tauri 官方 updater 与 GitHub Releases。完整发版流程、预发布规则与本地验证见仓库根目录的 `RELEASE.md`；本页记录与实现直接相关的事实，取舍见 [decision-current-user-nsis.md](decision-current-user-nsis.md)。
 
 ## 构建与配置
 

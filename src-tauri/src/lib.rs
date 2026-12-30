@@ -2,7 +2,7 @@
 //!
 //! Modules are organized by Bitwarden domain (`vault`, `secrets`, `autofill`,
 //! `overlay`, `hotkey`, `tray`, `config`, `telemetry`, `commands`). See
-//! `specs/deskwarden/architecture.md` for the authoritative design.
+//! `docs/architecture.md` for the authoritative design.
 //!
 //! Startup sequence:
 //! 1. Load + migrate + validate config (`DeskwardenConfig::load` does all

@@ -1,6 +1,6 @@
 # 安全
 
-本页描述秘密在内存中的形态、进程与 WebView 边界，以及当前接受的残余风险。会话不落盘的取舍见 [decisions/memory-only-session.md](../decisions/memory-only-session.md)。
+本页描述秘密在内存中的形态、进程与 WebView 边界，以及当前接受的残余风险。会话不落盘的取舍见 [decision-memory-only-session.md](decision-memory-only-session.md)。
 
 ## 内存中的秘密
 

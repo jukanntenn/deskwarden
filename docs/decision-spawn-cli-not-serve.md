@@ -18,6 +18,6 @@ Status: implemented
 
 ## Consequences
 
-- CLI 冷启动耗时 3–6 s，因此有摘要缓存、后台刷新与登录/解锁后的预热（见 [vault.md](../subsystems/vault.md)）。
+- CLI 冷启动耗时 3–6 s，因此有摘要缓存、后台刷新与登录/解锁后的预热（见 [vault.md](vault.md)）。
 - `--response` 信封形状随 CLI 版本而变（`data.template`、`data.raw`、`data.data`、`list` 包装），解析层兼容多种形状，并在缺少稳定错误码时按 `message` 文本分类。
 - 用户机器必须安装 Bitwarden CLI；定位失败时返回 `VAULT_CLI_NOT_FOUND` 并列出搜索过的路径。

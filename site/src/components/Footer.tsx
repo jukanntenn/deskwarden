@@ -22,10 +22,7 @@ export function Footer() {
           <a href={`${REPO_URL}/issues`} className="hover:text-ink transition-colors">
             Issues
           </a>
-          <a
-            href={`${REPO_URL}/tree/main/specs/deskwarden`}
-            className="hover:text-ink transition-colors"
-          >
+          <a href={`${REPO_URL}/tree/main/docs`} className="hover:text-ink transition-colors">
             Specifications
           </a>
         </nav>

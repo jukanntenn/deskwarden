@@ -5,7 +5,7 @@ description: 发版与发布（release）操作手册。当用户要求发版、
 
 # Releasing Skill（发版操作手册）
 
-> 依据：`RELEASE.md`（发版规范）、specs/12（打包/更新）、specs/13（CI）。
+> 依据：`RELEASE.md`（发版规范）、`docs/packaging.md`（打包/更新）、`docs/development.md`（CI）。
 > 铁律：**任何推送前本地必须全绿**（`./scripts/local-ci.ps1` + `prek run --all-files`）；**绝不绕过 hooks**（不 `--no-verify`、不 `--no-hooks`）；**绝不把签名私钥写进仓库或日志**；**release notes 只来自手写 CHANGELOG.md，绝不自动提取 commit 信息**。
 
 ## 何时使用
