@@ -29,6 +29,10 @@ export interface MockConfig {
   totpCode?: string;
   emailCode?: string;
   updaterUpdate?: MockUpdate | null;
+  diagnosis?: Record<string, unknown> | null;
+  diagnoseError?: { code: string; message: string; suggestion?: string } | null;
+  serverChangeError?: { code: string; message: string; suggestion?: string } | null;
+  appVersion?: string;
   listError?: { code: string; message: string; suggestion?: string } | null;
   injectError?: { code: string; message: string; suggestion?: string } | null;
   installError?: { code: string; message: string; suggestion?: string } | null;
@@ -110,6 +114,10 @@ export function tauriMockInit(config: MockConfig) {
     totpCode: config.totpCode ?? '123456',
     emailCode: config.emailCode ?? '654321',
     updaterUpdate: config.updaterUpdate ?? null,
+    diagnosis: config.diagnosis ?? null,
+    diagnoseError: config.diagnoseError ?? null,
+    serverChangeError: config.serverChangeError ?? null,
+    appVersion: config.appVersion ?? '0.2.0-alpha.5',
     listError: config.listError ?? null,
     injectError: config.injectError ?? null,
     installError: config.installError ?? null,
@@ -222,6 +230,57 @@ export function tauriMockInit(config: MockConfig) {
             throw { code: 'VAULT_LOCKED', message: 'Vault is locked', suggestion: 'go_unlock' };
           }
           return state.items;
+        case 'vault_diagnose': {
+          if (state.diagnoseError) throw state.diagnoseError;
+          if (state.diagnosis) return state.diagnosis;
+          const configured = state.serverUrl !== null;
+          return {
+            cli: {
+              found: true,
+              path: 'C:////Tools////bw.exe',
+              kind: 'official',
+              version: '2026.11.2',
+              nodeOnPath: true,
+              installTools: { node: true, npm: true, winget: true, choco: false },
+              searchedPaths: [],
+            },
+            status: {
+              state: state.vaultState,
+              server_url: state.serverUrl,
+              user_email: state.userEmail,
+            },
+            statusError: null,
+            server: {
+              configured,
+              url: state.serverUrl ?? 'https://vault.bitwarden.com',
+              reachable: true,
+              latencyMs: 18,
+              httpStatus: 200,
+              issue: null,
+              tlsTrusted: true,
+              clockSkewSeconds: 0,
+            },
+            caCert: null,
+          };
+        }
+        case 'vault_set_server': {
+          if (state.serverChangeError) throw state.serverChangeError;
+          if (state.vaultState !== 'unauthenticated') {
+            throw {
+              code: 'VAULT_SERVER_CHANGE_NEEDS_LOGOUT',
+              message: 'Sign out before changing the server address',
+              suggestion: 'logout_first',
+            };
+          }
+          state.serverUrl = String(args.url ?? '');
+          return {
+            state: state.vaultState,
+            server_url: state.serverUrl,
+            user_email: state.userEmail,
+          };
+        }
+        case 'app_version':
+          return state.appVersion;
         case 'overlay_hide':
         case 'overlay_summon':
           return null;

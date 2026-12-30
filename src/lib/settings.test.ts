@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   autofillInject,
   configReload,
+  getAppVersion,
   overlayHide,
   overlaySummon,
   settingsGet,
@@ -14,7 +15,9 @@ import {
   vaultListItems,
   vaultLock,
   vaultLogin,
+  vaultDiagnose,
   vaultLogout,
+  vaultSetServer,
   vaultStatus,
   vaultSync,
   vaultUnlock,
@@ -112,5 +115,24 @@ describe('updater wrappers', () => {
       ['updater_install'],
       ['updater_relaunch'],
     ]);
+  });
+});
+
+describe('diagnostics + version wrappers', () => {
+  it('vaultDiagnose invokes vault_diagnose', async () => {
+    await vaultDiagnose();
+    expect(invokeMock).toHaveBeenCalledWith('vault_diagnose');
+  });
+
+  it('vaultSetServer passes the url', async () => {
+    await vaultSetServer('https://vault.example.com');
+    expect(invokeMock).toHaveBeenCalledWith('vault_set_server', {
+      url: 'https://vault.example.com',
+    });
+  });
+
+  it('getAppVersion invokes app_version', async () => {
+    await getAppVersion();
+    expect(invokeMock).toHaveBeenCalledWith('app_version');
   });
 });

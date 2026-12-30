@@ -3,27 +3,108 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 
-import { settingsGet, settingsUpdate, vaultLock, vaultLogout, vaultSync } from '../lib/settings';
+import {
+  settingsGet,
+  settingsUpdate,
+  vaultDiagnose,
+  vaultLock,
+  vaultLogout,
+  vaultSync,
+} from '../lib/settings';
 import { SettingsPage } from './SettingsPage';
-import type { Settings } from '../lib/types';
+import type { Settings, VaultDiagnostics } from '../lib/types';
 
 vi.mock('../lib/settings', () => ({
   settingsGet: vi.fn(),
   settingsUpdate: vi.fn(),
+  vaultDiagnose: vi.fn(),
   vaultLock: vi.fn(),
   vaultLogout: vi.fn(),
   vaultSync: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('../components/AboutDialog', () => ({
+  AboutDialog: ({
+    open,
+    onOpenChange,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }) =>
+    open ? (
+      <div data-testid="about-dialog">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          close-about
+        </button>
+      </div>
+    ) : null,
+}));
+vi.mock('../components/ManualUpdateDialog', () => ({
+  ManualUpdateDialog: ({
+    open,
+    onOpenChange,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }) =>
+    open ? (
+      <div data-testid="update-dialog">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          close-update
+        </button>
+      </div>
+    ) : null,
+}));
+vi.mock('./EnvironmentPanel', () => ({
+  EnvironmentPanel: ({
+    diagnosis,
+    loading,
+    compact,
+    onRetest,
+  }: {
+    diagnosis: unknown;
+    loading: boolean;
+    compact?: boolean;
+    onRetest: () => void;
+  }) => (
+    <div
+      data-testid="env-panel"
+      data-compact={String(Boolean(compact))}
+      data-loading={String(loading)}
+      data-has-diagnosis={String(Boolean(diagnosis))}
+    >
+      <button type="button" onClick={onRetest}>
+        panel-retest
+      </button>
+    </div>
+  ),
+}));
 
 const settingsGetMock = vi.mocked(settingsGet);
 const settingsUpdateMock = vi.mocked(settingsUpdate);
+const vaultDiagnoseMock = vi.mocked(vaultDiagnose);
 const vaultLockMock = vi.mocked(vaultLock);
 const vaultLogoutMock = vi.mocked(vaultLogout);
 const vaultSyncMock = vi.mocked(vaultSync);
 const toastErrorMock = vi.mocked(toast.error);
 const toastSuccessMock = vi.mocked(toast.success);
 vi.spyOn(console, 'error').mockImplementation(() => {});
+
+const DIAGNOSIS: VaultDiagnostics = {
+  cli: {
+    found: true,
+    path: 'C:////Tools////bw.exe',
+    kind: 'official',
+    version: '2026.11.2',
+    nodeOnPath: true,
+    installTools: { node: true, npm: true, winget: false, choco: false },
+    searchedPaths: [],
+  },
+  status: null,
+  statusError: null,
+  server: null,
+  caCert: null,
+};
 
 const BASE: Settings = {
   theme: 'system',
@@ -67,6 +148,7 @@ async function ready() {
 beforeEach(() => {
   settingsGetMock.mockReset();
   settingsUpdateMock.mockReset();
+  vaultDiagnoseMock.mockReset();
   vaultLockMock.mockReset();
   vaultLogoutMock.mockReset();
   vaultSyncMock.mockReset();
@@ -74,6 +156,7 @@ beforeEach(() => {
   toastSuccessMock.mockReset();
   settingsGetMock.mockResolvedValue({ ...BASE });
   settingsUpdateMock.mockResolvedValue(undefined);
+  vaultDiagnoseMock.mockResolvedValue(DIAGNOSIS);
   vaultLockMock.mockResolvedValue(undefined);
   vaultLogoutMock.mockResolvedValue(undefined);
   vaultSyncMock.mockResolvedValue(undefined);
@@ -415,5 +498,46 @@ describe('SettingsPage selects', () => {
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
     expect(trigger).toHaveTextContent('When app exits');
     expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+});
+
+describe('SettingsPage dialogs', () => {
+  it('opens and closes the about dialog from the footer', async () => {
+    setup();
+    await ready();
+
+    expect(screen.queryByTestId('about-dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'About Deskwarden' }));
+    expect(screen.getByTestId('about-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'close-about' }));
+    expect(screen.queryByTestId('about-dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens and closes the update dialog from the footer', async () => {
+    setup();
+    await ready();
+
+    expect(screen.queryByTestId('update-dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(screen.getByTestId('update-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'close-update' }));
+    expect(screen.queryByTestId('update-dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the environment report in a dialog and re-checks on demand', async () => {
+    setup();
+    await ready();
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('env-panel')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Environment check' }));
+    expect(screen.getByRole('heading', { name: 'Environment check' })).toBeInTheDocument();
+    const panel = screen.getByTestId('env-panel');
+    expect(panel).toHaveAttribute('data-compact', 'true');
+    expect(panel).toHaveAttribute('data-loading', 'false');
+    expect(panel).toHaveAttribute('data-has-diagnosis', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'panel-retest' }));
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(2));
   });
 });

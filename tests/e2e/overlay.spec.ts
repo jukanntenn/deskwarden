@@ -275,7 +275,9 @@ test.describe('Overlay selection and injection', () => {
     ]);
   });
 
-  test('reports injection failures with a toast and still hides the overlay', async ({ page }) => {
+  test('keeps the overlay open after an injection failure so the error stays readable', async ({
+    page,
+  }) => {
     await openOverlay(page, {
       injectError: { code: 'AUTOFILL_NO_PASSWORD', message: 'This item has no password.' },
     });
@@ -283,6 +285,10 @@ test.describe('Overlay selection and injection', () => {
     await page.keyboard.press('Enter');
 
     await expect(page.getByText('This item has no password.').first()).toBeVisible();
+    await expect(page.getByRole('listbox')).toBeVisible();
+    expect(await bridge(page).getCalls('overlay_hide')).toHaveLength(0);
+
+    await page.keyboard.press('Escape');
     await expect
       .poll(() =>
         bridge(page)

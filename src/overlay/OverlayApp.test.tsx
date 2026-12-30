@@ -287,6 +287,33 @@ describe('OverlayApp keyboard and selection', () => {
     await waitFor(() => expect(overlayHideMock).toHaveBeenCalledTimes(1));
   });
 
+  it('ignores Escape and IME keys while an injection is in flight', async () => {
+    const pending = deferred<void>();
+    autofillInjectMock.mockReturnValue(pending.promise);
+    await renderLoaded();
+    emitOpened();
+
+    press('Enter');
+    press('Escape');
+    expect(overlayHideMock).not.toHaveBeenCalled();
+
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(composing, 'isComposing', { value: true });
+    fireEvent(window, composing);
+    press('Process');
+    expect(autofillInjectMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pending.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(overlayHideMock).toHaveBeenCalledTimes(1));
+  });
+
   it('selects an item with a click', async () => {
     await renderLoaded();
     fireEvent.click(screen.getAllByRole('option')[2]);

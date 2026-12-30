@@ -3,15 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 
-import { settingsGet, settingsUpdate, vaultStatus } from './lib/settings';
+import { settingsGet, settingsUpdate, vaultDiagnose, vaultStatus } from './lib/settings';
 import i18n from './lib/i18n';
-import type { Settings, VaultState, VaultStatus } from './lib/types';
+import type { Settings, VaultDiagnostics, VaultState, VaultStatus } from './lib/types';
 import App from './App';
 
 vi.mock('./lib/settings', () => ({
   settingsGet: vi.fn(),
   settingsUpdate: vi.fn(),
   vaultStatus: vi.fn(),
+  vaultDiagnose: vi.fn(),
 }));
 vi.mock('./lib/theme-provider', () => ({
   useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: vi.fn() }),
@@ -101,10 +102,37 @@ vi.mock('./app/SettingsPage', () => ({
   ),
 }));
 vi.mock('./components/UpdateDialog', () => ({ UpdateDialog: () => null }));
+vi.mock('./app/EnvironmentPanel', () => ({
+  EnvironmentPanel: ({
+    diagnosis,
+    loading,
+    onRetest,
+    onServerChanged,
+  }: {
+    diagnosis: VaultDiagnostics | null;
+    loading: boolean;
+    onRetest?: () => void;
+    onServerChanged?: () => void;
+  }) => (
+    <div
+      data-testid="env-panel"
+      data-loading={String(loading)}
+      data-has-diagnosis={String(diagnosis !== null)}
+    >
+      <button type="button" onClick={() => onRetest?.()}>
+        env-retest
+      </button>
+      <button type="button" onClick={() => onServerChanged?.()}>
+        env-server-changed
+      </button>
+    </div>
+  ),
+}));
 
 const settingsGetMock = vi.mocked(settingsGet);
 const settingsUpdateMock = vi.mocked(settingsUpdate);
 const vaultStatusMock = vi.mocked(vaultStatus);
+const vaultDiagnoseMock = vi.mocked(vaultDiagnose);
 const listenMock = vi.mocked(listen);
 const toastErrorMock = vi.mocked(toast.error);
 vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -136,6 +164,31 @@ function status(overrides: Partial<VaultStatus> = {}): VaultStatus {
   return { state: 'unauthenticated', server_url: null, user_email: null, ...overrides };
 }
 
+const DIAGNOSIS: VaultDiagnostics = {
+  cli: {
+    found: true,
+    path: 'C:////Tools////bw.exe',
+    kind: 'official',
+    version: '2026.11.2',
+    nodeOnPath: true,
+    installTools: { node: true, npm: true, winget: false, choco: false },
+    searchedPaths: [],
+  },
+  status: null,
+  statusError: null,
+  server: {
+    configured: true,
+    url: 'https://vault.example.com',
+    reachable: true,
+    latencyMs: 42,
+    httpStatus: 200,
+    issue: null,
+    tlsTrusted: true,
+    clockSkewSeconds: 0,
+  },
+  caCert: null,
+};
+
 let eventHandler: EventHandler | undefined;
 
 beforeEach(() => {
@@ -143,12 +196,14 @@ beforeEach(() => {
   settingsGetMock.mockReset();
   settingsUpdateMock.mockReset();
   vaultStatusMock.mockReset();
+  vaultDiagnoseMock.mockReset();
   listenMock.mockReset();
   toastErrorMock.mockReset();
 
   settingsGetMock.mockResolvedValue({ ...SETTINGS });
   settingsUpdateMock.mockResolvedValue(undefined);
   vaultStatusMock.mockResolvedValue(status());
+  vaultDiagnoseMock.mockResolvedValue(DIAGNOSIS);
   listenMock.mockImplementation(async (_event, handler) => {
     eventHandler = handler as unknown as EventHandler;
     return () => {};
@@ -424,5 +479,27 @@ describe('App language switching', () => {
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('header-lang')).toHaveTextContent('zh');
+  });
+});
+
+describe('App environment diagnostics', () => {
+  it('opens the diagnostics modal and rechecks after a retest or server change', async () => {
+    render(<App />);
+
+    expect(await screen.findByTestId('login-view')).toBeInTheDocument();
+    const bar = await screen.findByRole('button', { name: 'Environment check' });
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(bar);
+    const panel = await screen.findByTestId('env-panel');
+    expect(panel).toHaveAttribute('data-has-diagnosis', 'true');
+    expect(panel).toHaveAttribute('data-loading', 'false');
+
+    fireEvent.click(screen.getByText('env-retest'));
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByText('env-server-changed'));
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(vaultStatusMock).toHaveBeenCalledTimes(2));
   });
 });

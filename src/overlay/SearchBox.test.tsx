@@ -59,6 +59,22 @@ describe('SearchBox', () => {
     window.removeEventListener('keydown', windowListener);
   });
 
+  it('leaves Escape and Enter to an active IME composition', () => {
+    const { onEscape } = setup();
+    const input = screen.getByRole('textbox', { name: 'Search your vault…' });
+
+    fireEvent.keyDown(input, { key: 'Process' });
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(composing, 'isComposing', { value: true });
+    fireEvent(input, composing);
+
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
   it('re-focuses when the overlay is summoned again', () => {
     const { view } = setup({ focusSignal: 0 });
     const input = screen.getByRole('textbox', { name: 'Search your vault…' });

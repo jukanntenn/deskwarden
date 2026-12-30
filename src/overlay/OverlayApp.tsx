@@ -11,7 +11,7 @@ import { useErrorHandler } from '../lib/errors/useErrorHandler';
 import type { AutofillAction, CipherSummary } from '../lib/types';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FillingProgress } from './FillingProgress';
-import { ItemList, clampSelection, filterItems, itemAtSelection } from './ItemList';
+import { ItemList, clampSelection, filterItems } from './ItemList';
 import { OverlayStatus } from './OverlayStatus';
 import { SearchBox } from './SearchBox';
 import { useOverlayMachine } from './useOverlayMachine';
@@ -203,13 +203,13 @@ export function OverlayApp() {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         // Resolve against the *filtered* order — the same list the user sees
-        // and navigates with ↑↓. Nothing selected (loading / empty / no
-        // matches) simply does nothing.
-        const item = itemAtSelection(items, query, selected);
-        if (item) void handleSelect(item, actionFor(item, e));
+        // and navigates with ↑↓. The empty-list guard above keeps this in
+        // bounds, so Enter always targets a cipher that is on screen.
+        const item = filtered[clampSelection(selected, filtered.length)];
+        void handleSelect(item, actionFor(item, e));
       }
     },
-    [filtered.length, handleEscape, items, query, selected, handleSelect, actionFor]
+    [filtered, handleEscape, selected, handleSelect, actionFor]
   );
 
   useEffect(() => {

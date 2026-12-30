@@ -540,3 +540,195 @@ test.describe('Update dialog', () => {
     expect(await bridge(page).getCalls('updater_relaunch')).toHaveLength(0);
   });
 });
+
+test.describe('Environment diagnostics', () => {
+  const MISSING_CLI = {
+    cli: {
+      found: false,
+      path: null,
+      kind: null,
+      version: null,
+      nodeOnPath: false,
+      installTools: { node: true, npm: true, winget: true, choco: false },
+      searchedPaths: ['C:////Program Files\\Bitwarden', 'C:////Tools'],
+    },
+    status: null,
+    statusError: null,
+    server: null,
+    caCert: null,
+  };
+
+  test('opens the environment check from login, retests and closes', async ({ page }) => {
+    await gotoLogin(page);
+    const bar = page.getByRole('button', { name: 'Environment check' });
+    await expect(bar).toBeVisible();
+    await expectNoVerticalScroll(page);
+
+    const before = await bridge(page).getCalls('vault_diagnose');
+    expect(before.length).toBeGreaterThanOrEqual(1);
+
+    await bar.click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByRole('heading', { name: 'Environment check', level: 2 })
+    ).toBeVisible();
+    await expect(dialog.getByText('bw 2026.11.2 · installed via Official download')).toBeVisible();
+    await expect(
+      dialog.getByText(/Not configured — the CLI defaults to Bitwarden cloud/)
+    ).toBeVisible();
+    await expect(dialog.getByText('reachable · 18 ms')).toBeVisible();
+    await expect(dialog.getByText('certificate trusted')).toBeVisible();
+    await expect(dialog.getByText('clock in sync (0 s)')).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Check again' }).click();
+    await expect
+      .poll(() =>
+        bridge(page)
+          .getCalls('vault_diagnose')
+          .then((calls) => calls.length)
+      )
+      .toBeGreaterThan(before.length);
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('changes the server address and refreshes the vault status', async ({ page }) => {
+    await gotoLogin(page);
+    const statusBefore = (await bridge(page).getCalls('vault_status')).length;
+
+    await page.getByRole('button', { name: 'Environment check' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Set server address' }).click();
+    await dialog.getByRole('textbox').fill('https://vault.example.com');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText('Server address saved.').first()).toBeVisible();
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([
+      { url: 'https://vault.example.com' },
+    ]);
+    await expect
+      .poll(() =>
+        bridge(page)
+          .getCalls('vault_status')
+          .then((calls) => calls.length)
+      )
+      .toBeGreaterThan(statusBefore);
+    await expect(dialog.getByText('https://vault.example.com')).toBeVisible();
+  });
+
+  test('guides installing a missing CLI and rechecks after installing', async ({ page }) => {
+    await gotoLogin(page, { diagnosis: MISSING_CLI });
+    await page.getByRole('button', { name: 'Environment check' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await expect(
+      dialog.getByText(
+        'not found — Deskwarden drives the official bw CLI and cannot work without it'
+      )
+    ).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Install the Bitwarden CLI' })).toBeVisible();
+    await expect(dialog.getByText('Recommended for this machine')).toBeVisible();
+    await expect(dialog.getByText('npm install -g @bitwarden/cli')).toBeVisible();
+
+    const before = (await bridge(page).getCalls('vault_diagnose')).length;
+    await dialog.getByRole('button', { name: 'Copy' }).first().click();
+    await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible();
+
+    await dialog.getByText('Searched locations and custom path').click();
+    await expect(dialog.getByText(/DESKWARDEN_BW_PATH/)).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'I installed it — check again' }).click();
+    await expect
+      .poll(() =>
+        bridge(page)
+          .getCalls('vault_diagnose')
+          .then((calls) => calls.length)
+      )
+      .toBeGreaterThan(before);
+  });
+
+  test('opens the environment check from settings and toggles the install guide', async ({
+    page,
+  }) => {
+    await gotoApp(page, {
+      vaultState: 'unlocked',
+      userEmail: EMAIL,
+      settings: { theme: 'light' },
+      diagnosis: MISSING_CLI,
+    });
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await page.getByRole('button', { name: 'Environment check' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await expect(
+      dialog.getByRole('heading', { name: 'Environment check', level: 2 })
+    ).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Install the Bitwarden CLI' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Install the CLI' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Install the Bitwarden CLI' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Hide install guide' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Install the Bitwarden CLI' })).toHaveCount(0);
+  });
+});
+
+test.describe('About and manual updates', () => {
+  test('shows the app version in the about dialog and closes it', async ({ page }) => {
+    await gotoUnlocked(page);
+    await page.getByRole('button', { name: 'About Deskwarden' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await expect(dialog.getByRole('heading', { name: 'About Deskwarden' })).toBeVisible();
+    await expect(dialog.getByText('v0.2.0-alpha.5')).toBeVisible();
+    await expect(
+      dialog.getByText('Tauri 2 · Rust · React 19 · Vite · Tailwind CSS v4')
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('checks for updates manually and reports when the app is up to date', async ({ page }) => {
+    await gotoUnlocked(page);
+    await page.getByRole('button', { name: 'Check for updates' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await expect(dialog.getByRole('heading', { name: 'Check for Updates' })).toBeVisible();
+    await expect(dialog.getByText('Deskwarden is up to date.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('downloads, installs and relaunches an update from the manual update dialog', async ({
+    page,
+  }) => {
+    await gotoApp(page, {
+      vaultState: 'unlocked',
+      userEmail: EMAIL,
+      settings: { theme: 'light' },
+      updaterUpdate: UPDATE,
+    });
+    // Dismiss the automatic prompt, then check manually from settings.
+    await page.getByRole('button', { name: 'Later' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Check for updates' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByText(/Deskwarden 1.2.0 is available\. You are on 1\.1\.0\./)
+    ).toBeVisible();
+    await expect(dialog.getByText(/Fixes and improvements/)).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Download and install' }).click();
+    await expect(dialog.getByText('Update installed successfully.')).toBeVisible();
+    expect(await bridge(page).getCalls('updater_install')).toHaveLength(1);
+
+    await dialog.getByRole('button', { name: 'Relaunching…' }).click();
+    await expect
+      .poll(() =>
+        bridge(page)
+          .getCalls('updater_relaunch')
+          .then((calls) => calls.length)
+      )
+      .toBe(1);
+  });
+});

@@ -31,7 +31,7 @@ export function Modal({
         <Dialog.Backdrop className="animate-fade-in fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" />
         <Dialog.Popup
           className={cn(
-            'border-border bg-card text-card-foreground shadow-overlay animate-scale-in fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border p-5 outline-none',
+            'border-border bg-card text-card-foreground shadow-overlay animate-scale-in fixed top-1/2 left-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border p-5 outline-none',
             className
           )}
         >

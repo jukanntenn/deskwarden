@@ -157,12 +157,12 @@ export function EnvironmentPanel({
           </span>
         )}
       </div>
-      {showGuide && (
+      {showGuide && cli && (
         <CliInstallGuide
-          tools={cli?.installTools ?? null}
-          searchedPaths={cli?.searchedPaths ?? []}
-          kind={cli?.kind}
-          nodeOnPath={cli?.nodeOnPath}
+          tools={cli.installTools}
+          searchedPaths={cli.searchedPaths}
+          kind={cli.kind}
+          nodeOnPath={cli.nodeOnPath}
           onRetest={onRetest}
         />
       )}
@@ -234,36 +234,22 @@ export function EnvironmentPanel({
             <p className="pl-4 text-xs">{t('vault:diag.server.fix.clock')}</p>
           )}
 
-          {!editing && server.reachable === false && server.issue !== 'tls' && (
-            <div className="pl-4">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setUrl(server.configured ? server.url : '');
-                  setEditing(true);
-                }}
-              >
-                {t('vault:diag.server.set')}
-              </Button>
-            </div>
-          )}
-          {!editing && !server.configured && (
-            <div className="pl-4">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setUrl('');
-                  setEditing(true);
-                }}
-              >
-                {t('vault:diag.server.set')}
-              </Button>
-            </div>
-          )}
+          {!editing &&
+            (!server.configured || (server.reachable === false && server.issue !== 'tls')) && (
+              <div className="pl-4">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setUrl(server.configured ? server.url : '');
+                    setEditing(true);
+                  }}
+                >
+                  {t('vault:diag.server.set')}
+                </Button>
+              </div>
+            )}
           {editing && (
             <form
               className="flex flex-col gap-2 pl-4"

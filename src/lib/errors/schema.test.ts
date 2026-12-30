@@ -190,4 +190,14 @@ describe('formatError', () => {
     );
     expect(out.description).toBe('missing');
   });
+
+  it('omits the server URL when an unreachable error carries no context', () => {
+    const ti = ((key: string, opts?: Record<string, unknown>) =>
+      opts ? key + ' ' + JSON.stringify(opts) : key) as never;
+    const out = formatError({ code: 'VAULT_SERVER_UNREACHABLE', message: 'down' }, ti);
+    expect(out.description).toContain('vault:serverUnreachableDetail');
+    expect(out.description).toContain('""');
+    expect(out.description).toContain('vault:diag.server.issue.unknown');
+    expect(out.suggestion).toBeUndefined();
+  });
 });

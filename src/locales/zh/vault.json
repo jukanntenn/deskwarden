@@ -171,6 +171,7 @@
     "officialNote": "在 Bitwarden clients 发布页下载 `bw-windows-*.zip`，解压 `bw.exe` 到 PATH 中的目录——或者直接告诉 Deskwarden 它在哪（见下方）。",
     "nodeMissing": "未安装 Node.js。请先从 nodejs.org 安装 LTS，再执行 npm 命令。",
     "restart": "安装后重启 Deskwarden（CLI 在启动时检测），然后重新检查。",
+    "moreOptions": "查找位置与自定义路径",
     "retest": "我已安装，重新检查",
     "override": "安装在了非常规位置？在 `%APPDATA%\\deskwarden\\deskwarden.toml` 中设置 `[vault] bw_path = \"C:\\\\path\\\\bw.exe\"`，或设置环境变量 `DESKWARDEN_BW_PATH`。",
     "copy": "复制",
