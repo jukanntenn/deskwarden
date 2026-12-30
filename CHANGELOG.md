@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 不能替代 changelog 条目。发版前条目必须先写好并通过 review，`release.py`
 会检查对应版本段落存在，CI 从本文件提取 GitHub Release notes。
 
-## [Unreleased]
+## [0.2.0-alpha.6] - 2026-12-30
 
 ### Added
 
@@ -87,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows 安装包（NSIS，当前用户安装，无需管理员权限）与应用内更新
   通道（updater）的初始版本。
 
-[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.5...HEAD
+[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.6...HEAD
+[0.2.0-alpha.6]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.5...v0.2.0-alpha.6
 [0.2.0-alpha.5]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.4...v0.2.0-alpha.5
 [0.2.0-alpha.4]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.3...v0.2.0-alpha.4
 [0.2.0-alpha.3]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.2...v0.2.0-alpha.3
