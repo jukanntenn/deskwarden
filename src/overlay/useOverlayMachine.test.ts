@@ -43,5 +43,17 @@ describe('overlayReducer', () => {
   it('illegal transitions are ignored (stay in current state)', () => {
     expect(overlayReducer('hidden', { type: 'SHOWN' })).toBe('hidden');
     expect(overlayReducer('visible', { type: 'INJECT_START' })).toBe('visible');
+    expect(overlayReducer('visible', { type: 'SUMMON' })).toBe('visible');
+    expect(overlayReducer('hidden', { type: 'SEARCH' })).toBe('hidden');
+    expect(overlayReducer('hidden', { type: 'SELECT' })).toBe('hidden');
+    expect(overlayReducer('visible', { type: 'INJECT_DONE' })).toBe('visible');
+  });
+
+  it('unknown actions leave the state untouched', () => {
+    expect(
+      overlayReducer('visible', { type: 'UNKNOWN' } as unknown as Parameters<
+        typeof overlayReducer
+      >[1])
+    ).toBe('visible');
   });
 });

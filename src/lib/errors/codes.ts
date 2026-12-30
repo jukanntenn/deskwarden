@@ -43,7 +43,7 @@ const ERROR_I18N_MAP: Record<string, string> = {
   AUTOFILL_NO_USERNAME: 'vault:autofill.noUsername',
   AUTOFILL_NO_PASSWORD: 'vault:autofill.noPassword',
   AUTOFILL_TARGET_FOCUS_LOST: 'vault:autofill.targetFocusLost',
-  CONFIG_INVALID_HOTKEY: 'settings:hotkey.label',
+  CONFIG_INVALID_HOTKEY: 'settings:hotkey.invalid',
   CONFIG_INVALID_SERVER_URL: 'vault:invalidServerUrl',
   CONFIG_SAVE_FAILED: 'settings:saveFailed',
   CONFIG_MIGRATION_FAILED: 'errors:internalError',

@@ -1,5 +1,12 @@
 {
   "title": "设置",
+  "subtitle": "管理密码库会话，以及 Deskwarden 的密码填充方式。",
+  "sections": {
+    "vault": "密码库",
+    "vaultDescription": "Deskwarden 中的 Bitwarden 会话。",
+    "autofill": "填充与安全",
+    "autofillDescription": "调整快捷填充浮层的行为。"
+  },
   "theme": {
     "label": "主题",
     "light": "浅色",
@@ -11,8 +18,23 @@
     "en": "English",
     "zh": "中文"
   },
+  "account": {
+    "label": "账号"
+  },
+  "vault": {
+    "sync": "立即同步",
+    "syncing": "同步中…",
+    "synced": "密码库已同步。",
+    "lock": "锁定密码库",
+    "locking": "锁定中…",
+    "logout": "退出登录",
+    "loggingOut": "正在退出…"
+  },
   "hotkey": {
-    "label": "召唤浮层快捷键"
+    "label": "召唤浮层快捷键",
+    "placeholder": "Ctrl+Alt+\\",
+    "hint": "按 Enter 或点击别处即可保存。",
+    "invalid": "快捷键无效，请使用类似 Ctrl+Alt+\\ 的组合。"
   },
   "autofillAction": {
     "label": "默认填充动作",
@@ -26,7 +48,8 @@
     "on_idle": "空闲时",
     "never": "从不"
   },
-  "saved": "设置已保存。",
+  "saved": "已保存",
+  "saving": "保存中…",
   "saveFailed": "保存设置失败。",
   "aboutSection": "关于与更新",
   "about": {
@@ -41,12 +64,12 @@
   "update": {
     "title": "检查更新",
     "available": "有可用更新",
-    "availableDescription": "Deskwarden {{version}} 可用。当前版本 {{current}}。",
+    "availableDescription": "Deskwarden {{version}} 已发布，当前版本为 {{current}}。",
     "install": "下载并安装",
     "installing": "安装中…",
     "later": "稍后",
     "uptodate": "Deskwarden 已是最新版本。",
-    "relaunching": "重启中…",
+    "relaunching": "正在重启…",
     "installed": "更新安装成功。",
     "check": "检查更新",
     "checking": "正在检查更新…",

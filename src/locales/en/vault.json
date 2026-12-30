@@ -1,5 +1,4 @@
 {
-  "title": "Deskwarden",
   "notLoggedIn": "Not logged in",
   "locked": "Vault is locked",
   "sessionInvalid": "Session expired — please unlock again",
@@ -21,38 +20,85 @@
   "syncFailed": "Vault sync failed. Try again later.",
   "itemNotFound": "Item not found.",
   "listFailed": "Could not load vault items.",
-  "loading": "Loading vault items…",
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
   "login": {
-    "title": "Log in to Bitwarden",
+    "title": "Welcome back",
+    "subtitle": "Sign in with your Bitwarden account to connect your vault.",
     "email": "Email",
     "password": "Master password",
-    "submit": "Log in",
-    "twoFactor": "Two-factor code",
+    "emailPlaceholder": "you@example.com",
+    "passwordPlaceholder": "Enter your master password",
+    "submit": "Sign in",
+    "signingIn": "Signing in…",
+    "twoFactor": "Verification code",
     "twoFactorMethod": "Verification method",
+    "twoFactorHint": "Enter the code from your verification method to finish signing in.",
+    "codePlaceholder": "6-digit code",
     "twoFactorCodeSent": "A verification code has been requested. Check your email for it.",
     "sendCode": "Send code",
-    "submitWithCode": "Verify and log in",
+    "sendingCode": "Sending…",
+    "submitWithCode": "Verify and sign in",
     "providerAuthenticator": "Authenticator app",
     "providerEmail": "Email",
     "providerDuo": "Duo",
     "providerYubiKey": "YubiKey",
-    "providerUnknown": "Other"
+    "providerUnknown": "Other",
+    "changeAccount": "Change",
+    "sessionNote": "Your master password goes straight to the Bitwarden CLI and is never stored by Deskwarden."
   },
   "unlock": {
-    "title": "Unlock vault",
+    "title": "Unlock your vault",
+    "subtitle": "Enter your master password to decrypt and sync your items.",
+    "account": "Signed in as {{email}}",
     "password": "Master password",
-    "submit": "Unlock",
-    "preparing": "Unlocking and syncing the vault…"
+    "passwordPlaceholder": "Enter your master password",
+    "submit": "Unlock vault",
+    "unlocking": "Unlocking…",
+    "preparing": "Decrypting and syncing — this may take a few seconds.",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "validation": {
+    "emailRequired": "Enter your email address.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Enter your master password."
   },
   "search": {
-    "placeholder": "Search vault items…"
+    "placeholder": "Search your vault…",
+    "clear": "Clear search"
   },
   "emptyState": {
+    "noItems": "Your vault is empty",
+    "noItemsHint": "Add logins in Bitwarden, then sync to see them here.",
     "noResults": "No matching items",
-    "noItems": "Your vault is empty"
+    "noResultsHint": "Nothing matches “{{query}}”. Try a name, username, or website.",
+    "loadFailed": "Couldn't load your vault",
+    "loadFailedHint": "Check the Bitwarden CLI connection and try again.",
+    "retry": "Retry"
   },
-  "filling": "Filling…",
-  "navigation": "↑↓ select · Enter password · Ctrl+Enter user+pass · Esc close",
+  "types": {
+    "login": "Login",
+    "secureNote": "Secure note",
+    "card": "Card",
+    "identity": "Identity",
+    "sshKey": "SSH key",
+    "other": "Item",
+    "favorite": "Favorite"
+  },
+  "footer": {
+    "navigate": "Navigate",
+    "fill": "Fill",
+    "fillBoth": "User + pass",
+    "close": "Close",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "results": "{{shown}} of {{total}}"
+  },
+  "filling": "Filling password…",
+  "fillingHint": "Fetching your password from Bitwarden…",
   "autofill": {
     "noUsername": "This item has no username.",
     "noPassword": "This item has no password.",

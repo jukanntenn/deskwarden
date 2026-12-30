@@ -1,17 +1,30 @@
 {
   "app": {
-    "name": "Deskwarden"
+    "name": "Deskwarden",
+    "tagline": "Bitwarden quick-fill"
   },
   "actions": {
     "confirm": "Confirm",
     "cancel": "Cancel",
     "save": "Save",
     "close": "Close",
-    "retry": "Retry"
+    "retry": "Retry",
+    "back": "Back",
+    "dismiss": "Dismiss"
   },
   "status": {
     "loading": "Loading…",
     "ready": "Ready",
     "error": "Error"
+  },
+  "vaultState": {
+    "unauthenticated": "Signed out",
+    "locked": "Locked",
+    "unlocked": "Unlocked"
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "description": "Deskwarden hit an unexpected error. Reload the window to continue — your vault stays safe.",
+    "reload": "Reload window"
   }
 }

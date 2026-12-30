@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Sparkles } from 'lucide-react';
 
 import { updaterCheck, updaterInstall, updaterRelaunch } from '../lib/settings';
 import { useErrorHandler } from '../lib/errors/useErrorHandler';
@@ -54,9 +55,7 @@ export function UpdateDialog() {
   return (
     <Modal
       open
-      onOpenChange={(open) => {
-        if (!open) setDismissed(true);
-      }}
+      onOpenChange={(open) => setDismissed(!open)}
       title={t('settings:update.available')}
       description={
         update
@@ -68,15 +67,16 @@ export function UpdateDialog() {
       }
     >
       {update?.body && (
-        <div className="mb-4 max-h-40 overflow-auto text-sm whitespace-pre-line text-[var(--color-muted-foreground)]">
+        <div className="border-border bg-muted/50 text-muted-foreground mb-4 max-h-40 overflow-y-auto rounded-xl border p-3 text-sm leading-relaxed whitespace-pre-line">
           {update.body}
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={() => setDismissed(true)} disabled={installing}>
           {t('settings:update.later')}
         </Button>
-        <Button onClick={handleInstall} disabled={installing}>
+        <Button onClick={handleInstall} loading={installing}>
+          {!installing && <Sparkles className="h-4 w-4" aria-hidden />}
           {installing ? t('settings:update.installing') : t('settings:update.install')}
         </Button>
       </div>

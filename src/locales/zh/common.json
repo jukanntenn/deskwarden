@@ -1,17 +1,30 @@
 {
   "app": {
-    "name": "Deskwarden"
+    "name": "Deskwarden",
+    "tagline": "Bitwarden 快捷填充"
   },
   "actions": {
     "confirm": "确认",
     "cancel": "取消",
     "save": "保存",
     "close": "关闭",
-    "retry": "重试"
+    "retry": "重试",
+    "back": "返回",
+    "dismiss": "忽略"
   },
   "status": {
     "loading": "加载中…",
     "ready": "就绪",
     "error": "错误"
+  },
+  "vaultState": {
+    "unauthenticated": "未登录",
+    "locked": "已锁定",
+    "unlocked": "已解锁"
+  },
+  "crash": {
+    "title": "出了点问题",
+    "description": "Deskwarden 遇到意外错误。重新加载窗口即可继续——你的密码库依然安全。",
+    "reload": "重新加载窗口"
   }
 }

@@ -44,12 +44,24 @@ describe('parseError', () => {
     expect(parsed.code).toBe('INTERNAL_ERROR');
     expect(parsed.message).toBe('something broke');
   });
+
+  it('describes nullish values', () => {
+    expect(parseError(null).message).toBe('null');
+    expect(parseError(undefined).message).toBe('undefined');
+  });
+
+  it('falls back to String() for non-serializable values', () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(parseError(circular).message).toBe('[object Object]');
+  });
 });
 
 describe('formatError', () => {
   it('maps a known code to its i18n key', () => {
     const out = formatError({ code: 'VAULT_AUTH_FAILED', message: 'x' }, t);
     expect(out.title).toBe('vault:authFailed');
+    expect(out.suggestion).toBeUndefined();
   });
 
   it('maps a suggestion key', () => {
@@ -58,6 +70,11 @@ describe('formatError', () => {
       t
     );
     expect(out.suggestion).toBe('errors:suggestion.installCli');
+  });
+
+  it('ignores unknown suggestion keys', () => {
+    const out = formatError({ code: 'VAULT_LOCKED', message: 'x', suggestion: 'mystery' }, t);
+    expect(out.suggestion).toBeUndefined();
   });
 
   it('falls back to errors:internalError for unknown codes', () => {
@@ -123,6 +140,11 @@ describe('formatError', () => {
     ).toBe('vault:invalidServerUrl');
   });
 
+  it('maps the hotkey error to the dedicated settings message', () => {
+    const out = formatError({ code: 'CONFIG_INVALID_HOTKEY', message: 'x' }, t);
+    expect(out.title).toBe('settings:hotkey.invalid');
+  });
+
   it('surfaces 2FA provider names from context', () => {
     const out = formatError(
       {
@@ -133,5 +155,39 @@ describe('formatError', () => {
       t
     );
     expect(out.description).toBe('Authenticator');
+  });
+
+  it('keeps the error message when 2FA providers are absent or nameless', () => {
+    const absent = formatError({ code: 'VAULT_TWO_FACTOR_REQUIRED', message: 'msg' }, t);
+    expect(absent.description).toBe('msg');
+    const nameless = formatError(
+      {
+        code: 'VAULT_TWO_FACTOR_REQUIRED',
+        message: 'msg',
+        context: { providers: [{ method: 0, name: '' }] },
+      },
+      t
+    );
+    expect(nameless.description).toBe('msg');
+  });
+
+  it('appends the searched CLI paths when present', () => {
+    const out = formatError(
+      {
+        code: 'VAULT_CLI_NOT_FOUND',
+        message: 'missing',
+        context: { searchedPaths: ['C:/bw.exe', 'C:/npm/bw.cmd'] },
+      },
+      t
+    );
+    expect(out.description).toBe('missing\nvault:cliNotFoundPaths');
+  });
+
+  it('leaves the description untouched for non-array searchedPaths', () => {
+    const out = formatError(
+      { code: 'VAULT_CLI_NOT_FOUND', message: 'missing', context: { searchedPaths: 'nope' } },
+      t
+    );
+    expect(out.description).toBe('missing');
   });
 });
