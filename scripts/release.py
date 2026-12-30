@@ -190,7 +190,7 @@ def main() -> int:
     # the notes CI extracts. No-op when [Unreleased] is absent.
     renamed = re.sub(r"^## \[Unreleased\][^\n]*$", f"## [{new}] - {date.today().isoformat()}", text, count=1, flags=re.M)
     if renamed != text:
-        changelog.write_text(renamed, encoding="utf-8")
+        changelog.write_text(renamed, encoding="utf-8", newline="")
         run(["git", "add", "CHANGELOG.md"])
         run(["git", "commit", "-m", f"docs(changelog): record {tag}"])
 
