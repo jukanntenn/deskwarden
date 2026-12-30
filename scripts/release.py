@@ -46,9 +46,9 @@ SEMVER_RE = re.compile(
 LEVELS = ("patch", "minor", "major")
 
 
-def run(cmd: list[str], *, gate: str = "") -> subprocess.CompletedProcess[str]:
+def run(cmd: list[str], *, gate: str = "", quiet: bool = False) -> subprocess.CompletedProcess[str]:
     print(f"$ {' '.join(cmd)}", flush=True)
-    result = subprocess.run(cmd, cwd=REPO_ROOT)
+    result = subprocess.run(cmd, cwd=REPO_ROOT, stdout=subprocess.DEVNULL if quiet else None)
     if result.returncode != 0:
         print(f"ERROR: {gate or cmd[0]} failed with exit {result.returncode}", file=sys.stderr)
         sys.exit(1)
@@ -171,9 +171,17 @@ def main() -> int:
     data["version"] = new
     package_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="")
     sync_version.write_sync(new)
+    # Cargo records the workspace package version in Cargo.lock; refresh it so
+    # the lockfile stays consistent with Cargo.toml before the commit hooks run
+    # (cargo clippy would otherwise rewrite it mid-commit and fail the hook).
+    run(
+        ["cargo", "metadata", "--manifest-path", "src-tauri/Cargo.toml", "--format-version", "1", "--offline"],
+        gate="cargo metadata (sync Cargo.lock)",
+        quiet=True,
+    )
 
     # 5. Commit (hooks run and must pass) + annotated tag.
-    run(["git", "add", "package.json", "src-tauri/Cargo.toml", "src-tauri/tauri.conf.json"])
+    run(["git", "add", "package.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock", "src-tauri/tauri.conf.json"])
     run(["git", "commit", "-m", f"chore(release): {tag}"])
 
     # 5. Publish the changelog entry: rename [Unreleased] to the version
