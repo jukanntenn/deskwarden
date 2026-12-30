@@ -32,11 +32,6 @@ CI extracts the GitHub Release notes from this file.
   Deskwarden looked for `bw`, and shows how to point it at a binary installed
   elsewhere.
 
-### Fixed
-
-- Choosing Light or Dark in the theme menu now applies the theme immediately
-  (the control previously had no effect).
-
 ### Changed
 
 - **Clearer connection and sign-in problems.** An unreachable server, an
@@ -61,6 +56,11 @@ CI extracts the GitHub Release notes from this file.
   fill progress were redesigned, and the menu now stays open when filling fails
   so the error stays readable and you can retry.
 
+### Fixed
+
+- Choosing Light or Dark in the theme menu now applies the theme immediately
+  (the control previously had no effect).
+
 ## [0.2.0-alpha.5] - 2026-12-27
 
 ### Fixed
@@ -71,16 +71,16 @@ CI extracts the GitHub Release notes from this file.
 
 ## [0.2.0-alpha.4] - 2026-12-27
 
-### Fixed
-
-- The update check works again: it queried the wrong release path, so every
-  check failed, and "up to date" was reported as an error.
-
 ### Added
 
 - About dialog showing the version, description and tech stack, with a manual
   update check and a link to the GitHub repository.
 - Settings gained an "About & Updates" section.
+
+### Fixed
+
+- The update check works again: it queried the wrong release path, so every
+  check failed, and "up to date" was reported as an error.
 
 ## [0.2.0-alpha.1] - 2026-12-26
 
