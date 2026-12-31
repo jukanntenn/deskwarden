@@ -7,6 +7,7 @@
     "retryTotp": "请检查验证器并重试。",
     "chooseTwoFactorMethod": "请更换验证方式后重试。",
     "checkCredentials": "请检查凭据后重试。",
+    "setServerUrl": "在登录页选择你的密码库服务器——Bitwarden 云端（美国或欧盟）或自建服务器地址。",
     "installCli": "安装 Bitwarden CLI：`npm install -g @bitwarden/cli`（需要 Node.js），或在非管理员终端运行 `winget install Bitwarden.CLI`。安装后重启 Deskwarden。",
     "checkBwStatus": "在终端运行 `bw status` 查看详情。",
     "checkServer": "检查服务器地址与网络。使用自建服务器需先设置地址（`bw config server <url>`，或登录页的「设置服务器地址」）。",

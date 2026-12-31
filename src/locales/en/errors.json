@@ -7,6 +7,7 @@
     "retryTotp": "Check your authenticator and retry.",
     "chooseTwoFactorMethod": "Choose a different verification method and retry.",
     "checkCredentials": "Check your credentials and retry.",
+    "setServerUrl": "Choose your vault server on the login screen — Bitwarden cloud (US or EU) or a self-hosted address.",
     "installCli": "Install the Bitwarden CLI: `npm install -g @bitwarden/cli` (needs Node.js), or `winget install Bitwarden.CLI` in a NON-administrator terminal. Then restart Deskwarden.",
     "checkBwStatus": "Run `bw status` in a terminal for details.",
     "checkServer": "Check the server address and network. A self-hosted server must be set first (`bw config server <url>`, or “Set server address” on the login screen).",

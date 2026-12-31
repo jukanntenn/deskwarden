@@ -17,6 +17,7 @@ import {
   vaultLogin,
   vaultDiagnose,
   vaultLogout,
+  vaultProbeServer,
   vaultSetServer,
   vaultStatus,
   vaultSync,
@@ -127,6 +128,13 @@ describe('diagnostics + version wrappers', () => {
   it('vaultSetServer passes the url', async () => {
     await vaultSetServer('https://vault.example.com');
     expect(invokeMock).toHaveBeenCalledWith('vault_set_server', {
+      url: 'https://vault.example.com',
+    });
+  });
+
+  it('vaultProbeServer passes the url', async () => {
+    await vaultProbeServer('https://vault.example.com');
+    expect(invokeMock).toHaveBeenCalledWith('vault_probe_server', {
       url: 'https://vault.example.com',
     });
   });

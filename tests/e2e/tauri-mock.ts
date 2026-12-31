@@ -30,6 +30,11 @@ export interface MockConfig {
   emailCode?: string;
   updaterUpdate?: MockUpdate | null;
   diagnosis?: Record<string, unknown> | null;
+  /** Per-URL probe overrides for `vault_probe_server` (default: reachable 23 ms). */
+  probeResults?: Record<string, Record<string, unknown>>;
+  probeError?: { code: string; message: string; suggestion?: string } | null;
+  /** Server the seeded account lives on: login fails elsewhere (unconfigured → cloud error). */
+  accountServerUrl?: string | null;
   diagnoseError?: { code: string; message: string; suggestion?: string } | null;
   serverChangeError?: { code: string; message: string; suggestion?: string } | null;
   appVersion?: string;
@@ -115,6 +120,9 @@ export function tauriMockInit(config: MockConfig) {
     emailCode: config.emailCode ?? '654321',
     updaterUpdate: config.updaterUpdate ?? null,
     diagnosis: config.diagnosis ?? null,
+    probeResults: config.probeResults ?? {},
+    probeError: config.probeError ?? null,
+    accountServerUrl: config.accountServerUrl ?? null,
     diagnoseError: config.diagnoseError ?? null,
     serverChangeError: config.serverChangeError ?? null,
     appVersion: config.appVersion ?? '0.2.0-alpha.5',
@@ -164,6 +172,21 @@ export function tauriMockInit(config: MockConfig) {
           const password = String(args.password ?? '');
           const method = args.method as number | null;
           const code = args.code as string | null;
+          if (state.accountServerUrl && state.serverUrl !== state.accountServerUrl) {
+            if (state.serverUrl === null) {
+              throw {
+                code: 'VAULT_SERVER_UNCONFIGURED',
+                message: 'No vault server configured',
+                context: { url: 'https://vault.bitwarden.com' },
+                suggestion: 'set_server_url',
+              };
+            }
+            throw {
+              code: 'VAULT_AUTH_FAILED',
+              message: 'Invalid email or password',
+              suggestion: 'check_credentials',
+            };
+          }
           if (password !== state.masterPassword) {
             throw {
               code: 'VAULT_AUTH_FAILED',
@@ -272,11 +295,34 @@ export function tauriMockInit(config: MockConfig) {
               suggestion: 'logout_first',
             };
           }
-          state.serverUrl = String(args.url ?? '');
+          const rawUrl = String(args.url ?? '').trim();
+          if (!/^https?:\/\/[^\s/?#]\S*$/i.test(rawUrl)) {
+            throw {
+              code: 'CONFIG_INVALID_SERVER_URL',
+              message: 'Invalid server URL',
+              context: { url: rawUrl },
+              suggestion: 'check_server_url',
+            };
+          }
+          state.serverUrl = rawUrl.replace(/\/+$/, '');
           return {
             state: state.vaultState,
             server_url: state.serverUrl,
             user_email: state.userEmail,
+          };
+        }
+        case 'vault_probe_server': {
+          if (state.probeError) throw state.probeError;
+          const url = String(args.url ?? '');
+          const custom = state.probeResults[url];
+          if (custom) return custom;
+          return {
+            reachable: true,
+            latencyMs: 23,
+            httpStatus: 200,
+            issue: null,
+            tlsTrusted: true,
+            clockSkewSeconds: 0,
           };
         }
         case 'app_version':

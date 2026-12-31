@@ -49,6 +49,12 @@ pub enum AppError {
     VaultTwoFactorMethodUnavailable { method: u8 },
     #[error("Authentication failed")]
     VaultAuthFailed,
+    /// The CLI profile has no server configured, so `bw login` silently
+    /// targeted Bitwarden cloud and the cloud rejected the credentials. The
+    /// account may live on a self-hosted server or the EU region — the UI
+    /// guides the user to pick the right server and retries.
+    #[error("No vault server configured")]
+    VaultServerUnconfigured { url: String },
     /// The CLI could not reach the configured server. `reason` is a coarse,
     /// sanitized category (`refused` | `timeout` | `dns` | `reset` |
     /// `unreachable` | `aborted` | `network`) — never the raw CLI text.
@@ -122,6 +128,7 @@ impl AppError {
                 "VAULT_TWO_FACTOR_METHOD_UNAVAILABLE"
             }
             AppError::VaultAuthFailed => "VAULT_AUTH_FAILED",
+            AppError::VaultServerUnconfigured { .. } => "VAULT_SERVER_UNCONFIGURED",
             AppError::VaultServerUnreachable { .. } => "VAULT_SERVER_UNREACHABLE",
             AppError::VaultServerTlsRejected { .. } => "VAULT_SERVER_TLS_REJECTED",
             AppError::VaultClockSkew { .. } => "VAULT_CLOCK_SKEW",
@@ -161,6 +168,9 @@ impl AppError {
                 "url": url,
                 "reason": reason,
             }),
+            AppError::VaultServerUnconfigured { url } => serde_json::json!({
+                "url": url,
+            }),
             AppError::VaultServerTlsRejected { url } => serde_json::json!({
                 "url": url,
             }),
@@ -196,6 +206,7 @@ impl AppError {
             AppError::VaultTwoFactorInvalid => Some("retry_totp"),
             AppError::VaultTwoFactorMethodUnavailable { .. } => Some("choose_two_factor_method"),
             AppError::VaultAuthFailed => Some("check_credentials"),
+            AppError::VaultServerUnconfigured { .. } => Some("set_server_url"),
             AppError::VaultServerUnreachable { .. } => Some("check_server"),
             AppError::VaultServerTlsRejected { .. } => Some("trust_server_cert"),
             AppError::VaultClockSkew { .. } => Some("sync_clock"),
@@ -310,6 +321,9 @@ mod tests {
             AppError::VaultTwoFactorInvalid,
             AppError::VaultTwoFactorMethodUnavailable { method: 1 },
             AppError::VaultAuthFailed,
+            AppError::VaultServerUnconfigured {
+                url: "https://vault.bitwarden.com".into(),
+            },
             AppError::VaultServerUnreachable {
                 url: "https://vault.example.com".into(),
                 reason: "timeout".into(),
@@ -358,6 +372,19 @@ mod tests {
         assert_eq!(json["message"], "Vault is locked");
         assert!(json.get("context").is_some());
         assert_eq!(json["suggestion"], "go_unlock");
+    }
+
+    #[test]
+    fn unconfigured_server_carries_cloud_url_and_set_server_hint() {
+        let err = AppError::VaultServerUnconfigured {
+            url: "https://vault.bitwarden.com".into(),
+        };
+        assert_eq!(err.error_code(), "VAULT_SERVER_UNCONFIGURED");
+        assert_eq!(err.suggestion(), Some("set_server_url"));
+        let json = serde_json::to_value(&err).unwrap();
+        assert_eq!(json["code"], "VAULT_SERVER_UNCONFIGURED");
+        assert_eq!(json["context"]["url"], "https://vault.bitwarden.com");
+        assert_eq!(json["suggestion"], "set_server_url");
     }
 
     #[test]

@@ -119,6 +119,25 @@ fn normalize_server_url(raw: &str) -> AppResult<String> {
     Ok(url.as_str().trim_end_matches('/').to_string())
 }
 
+/// Probe a candidate server URL without saving it (`<url>/api/config`).
+///
+/// Lets the login screen show "server reachable · 20 ms" while the user types
+/// a self-hosted address, before committing it to the CLI profile. The URL is
+/// validated with the same rules as [`vault_set_server`]; the probe carries no
+/// credentials and hits only the public config endpoint.
+#[tauri::command]
+pub async fn vault_probe_server(
+    state: tauri::State<'_, std::sync::Mutex<crate::config::DeskwardenConfig>>,
+    url: String,
+) -> AppResult<diagnose::ServerProbe> {
+    let url = normalize_server_url(&url)?;
+    let ca = {
+        let cfg = state.lock().expect("config mutex poisoned");
+        cfg.effective_ca_cert_path()
+    };
+    Ok(diagnose::probe_server(&url, ca.as_deref()).await)
+}
+
 /// Log in, optionally answering a two-step challenge.
 ///
 /// `method` selects the two-step provider (0 = Authenticator/TOTP,
@@ -142,7 +161,20 @@ pub async fn vault_login(
     crate::telemetry::run_command("vault_login", async {
         let bw = bw_path(&app)?;
         let pw = Zeroizing::new(password);
-        let outcome = cli::login(&bw, &email, &pw, method, code.as_deref()).await?;
+        let outcome = match cli::login(&bw, &email, &pw, method, code.as_deref()).await {
+            Ok(outcome) => outcome,
+            Err(AppError::VaultAuthFailed) => {
+                // `bw login` reports "invalid credentials" both for a wrong
+                // password and for an unconfigured profile that silently
+                // targeted Bitwarden cloud. Ask `bw status` which one it is.
+                let status = cli::status(&bw).await.ok();
+                return Err(cli::refine_login_error(
+                    AppError::VaultAuthFailed,
+                    status.as_ref(),
+                ));
+            }
+            Err(e) => return Err(e),
+        };
 
         match outcome {
             cli::LoginOutcome::LoggedIn => {
@@ -275,4 +307,48 @@ pub async fn vault_list_items(app: AppHandle) -> AppResult<Vec<CipherSummary>> {
         Ok(summaries)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_server_url_keeps_only_the_origin() {
+        assert_eq!(
+            normalize_server_url("https://vault.example.com/").unwrap(),
+            "https://vault.example.com"
+        );
+        assert_eq!(
+            normalize_server_url("  https://vault.example.com:8443/path?x=1#frag ").unwrap(),
+            "https://vault.example.com:8443"
+        );
+        assert_eq!(
+            normalize_server_url("http://localhost:8080").unwrap(),
+            "http://localhost:8080"
+        );
+        // The URL parser drops the default port for the scheme.
+        assert_eq!(
+            normalize_server_url("http://localhost:80").unwrap(),
+            "http://localhost"
+        );
+    }
+
+    #[test]
+    fn normalize_server_url_rejects_non_http_and_malformed_input() {
+        for raw in [
+            "",
+            "   ",
+            "not a url",
+            "ftp://vault.example.com",
+            "https://",
+        ] {
+            let err = normalize_server_url(raw).unwrap_err();
+            assert_eq!(
+                err.error_code(),
+                "CONFIG_INVALID_SERVER_URL",
+                "{raw:?} must be rejected"
+            );
+        }
+    }
 }
