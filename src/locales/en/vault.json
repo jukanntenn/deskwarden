@@ -6,6 +6,8 @@
   "twoFactorInvalid": "Invalid two-factor code",
   "twoFactorMethodUnavailable": "That verification method is not enabled for this account. Choose another one.",
   "authFailed": "Invalid email or password",
+  "serverUnconfigured": "No vault server is configured",
+  "serverUnconfiguredDetail": "The CLI tried Bitwarden cloud ({{url}}) because no server is set. If your vault is self-hosted or in the EU region, choose its server to continue.",
   "cliNotFound": "Bitwarden CLI (bw) was not found. Install it, restart Deskwarden, and try again.",
   "cliNotFoundPaths": "Deskwarden looked in: {{paths}}",
   "cliError": "Bitwarden CLI error. Check the bw status.",
@@ -104,6 +106,49 @@
     "noPassword": "This item has no password.",
     "injectionBlocked": "Injection blocked. Try running Deskwarden as administrator.",
     "targetFocusLost": "Target window lost focus. Click the target field and retry."
+  },
+  "server": {
+    "checking": "Checking vault server…",
+    "signingInTo": "Signing in to",
+    "change": "Change",
+    "close": "Close",
+    "kind": {
+      "cloud": "Bitwarden cloud",
+      "cloudEu": "Bitwarden cloud EU",
+      "selfHosted": "Self-hosted"
+    },
+    "chooseLabel": "Vault server",
+    "preset": {
+      "us": "Bitwarden US",
+      "eu": "Bitwarden EU",
+      "self": "Self-hosted"
+    },
+    "urlLabel": "Server address",
+    "placeholder": "https://vault.example.com",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveAndRetry": "Save & retry",
+    "cancel": "Cancel",
+    "saved": "Server set to {{host}}.",
+    "cloudNote": "Cloud presets use Bitwarden's hosted servers. Choose Self-hosted for Vaultwarden or a private server.",
+    "needsLogout": "Sign out of the current account before switching servers.",
+    "guidance": {
+      "title": "Bitwarden cloud rejected these credentials",
+      "body": "No server is set, so sign-in went to {{url}}. Pick your vault's server and Deskwarden retries with these credentials."
+    },
+    "probe": {
+      "checking": "Checking server…",
+      "ok": "Server reachable · {{ms}} ms",
+      "http": "Server answered HTTP {{status}} — check the address.",
+      "issue": {
+        "refused": "Cannot reach server: connection refused",
+        "timeout": "Cannot reach server: timed out",
+        "dns": "Cannot reach server: host not found",
+        "reset": "Cannot reach server: connection reset",
+        "tls": "Cannot reach server: certificate not trusted",
+        "unknown": "Cannot reach server: connection failed"
+      }
+    }
   },
   "diag": {
     "title": "Environment check",

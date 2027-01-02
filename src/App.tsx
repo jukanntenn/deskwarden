@@ -178,7 +178,12 @@ export default function App() {
             )}
           >
             {view === 'login' && (
-              <LoginForm defaultEmail={defaultEmail} onSuccess={handleLoginSuccess} />
+              <LoginForm
+                defaultEmail={defaultEmail}
+                onSuccess={handleLoginSuccess}
+                server={diagnosis?.server ?? null}
+                onServerChanged={afterServerChanged}
+              />
             )}
             {view === 'unlock' && (
               <UnlockForm email={email} onSuccess={handleUnlocked} onSignedOut={handleSignedOut} />

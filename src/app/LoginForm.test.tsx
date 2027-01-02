@@ -3,13 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 
-import { vaultLogin } from '../lib/settings';
+import { vaultLogin, vaultProbeServer, vaultSetServer } from '../lib/settings';
 import { LoginForm } from './LoginForm';
 
-vi.mock('../lib/settings', () => ({ vaultLogin: vi.fn() }));
+vi.mock('../lib/settings', () => ({
+  vaultLogin: vi.fn(),
+  vaultSetServer: vi.fn(),
+  vaultProbeServer: vi.fn(),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const loginMock = vi.mocked(vaultLogin);
+const setServerMock = vi.mocked(vaultSetServer);
+const probeMock = vi.mocked(vaultProbeServer);
 const toastErrorMock = vi.mocked(toast.error);
 const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -56,6 +62,16 @@ const challengeError = {
 
 beforeEach(() => {
   loginMock.mockReset();
+  setServerMock.mockReset();
+  probeMock.mockReset();
+  probeMock.mockResolvedValue({
+    reachable: true,
+    latencyMs: 18,
+    httpStatus: 200,
+    issue: null,
+    tlsTrusted: true,
+    clockSkewSeconds: 0,
+  });
   toastErrorMock.mockReset();
   consoleErrorSpy.mockReset();
 });
@@ -325,5 +341,130 @@ describe('LoginForm', () => {
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('button', { name: 'Send code' })).toBeEnabled();
+  });
+
+  describe('unconfigured server recovery', () => {
+    const unconfiguredError = {
+      code: 'VAULT_SERVER_UNCONFIGURED',
+      message: 'No vault server configured',
+      context: { url: 'https://vault.bitwarden.com' },
+      suggestion: 'set_server_url',
+    };
+    const unconfiguredServer = {
+      configured: false,
+      url: 'https://vault.bitwarden.com',
+      reachable: true,
+      latencyMs: 20,
+      httpStatus: 200,
+      issue: null,
+      tlsTrusted: true,
+      clockSkewSeconds: 0,
+    };
+
+    it('opens the server picker with guidance instead of toasting when no server is set', async () => {
+      loginMock.mockRejectedValueOnce(unconfiguredError);
+      const { user } = setup({ server: unconfiguredServer });
+
+      await fillCredentials(user);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Bitwarden cloud rejected these credentials');
+      expect(alert).toHaveTextContent('sign-in went to https://vault.bitwarden.com');
+      expect(toastErrorMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Bitwarden US' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    });
+
+    it('saves the chosen cloud region, rechecks diagnostics and retries sign-in', async () => {
+      loginMock.mockRejectedValueOnce(unconfiguredError);
+      loginMock.mockResolvedValueOnce({ status: 'loggedIn' });
+      setServerMock.mockResolvedValue({
+        state: 'unauthenticated',
+        server_url: 'https://vault.bitwarden.eu',
+        user_email: null,
+      });
+      const onServerChanged = vi.fn();
+      const { user, onSuccess } = setup({
+        server: unconfiguredServer,
+        onServerChanged,
+      });
+
+      await fillCredentials(user);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      await screen.findByRole('alert');
+
+      await user.click(screen.getByRole('button', { name: 'Bitwarden EU' }));
+
+      await waitFor(() => expect(setServerMock).toHaveBeenCalledWith('https://vault.bitwarden.eu'));
+      expect(onServerChanged).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(EMAIL));
+      expect(loginMock).toHaveBeenCalledTimes(2);
+      expect(loginMock).toHaveBeenLastCalledWith(EMAIL, PASSWORD, undefined, undefined);
+    });
+
+    it('saves a self-hosted address with Save & retry and retries with the typed credentials', async () => {
+      loginMock.mockRejectedValueOnce(unconfiguredError);
+      loginMock.mockResolvedValueOnce({ status: 'loggedIn' });
+      setServerMock.mockResolvedValue({
+        state: 'unauthenticated',
+        server_url: 'https://vault.example.com',
+        user_email: null,
+      });
+      const { user, onSuccess } = setup({ server: unconfiguredServer });
+
+      await fillCredentials(user);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      await screen.findByRole('alert');
+
+      await user.click(screen.getByRole('button', { name: 'Self-hosted' }));
+      await user.type(screen.getByLabelText('Server address'), 'https://vault.example.com');
+      await user.click(screen.getByRole('button', { name: 'Save & retry' }));
+
+      await waitFor(() => expect(setServerMock).toHaveBeenCalledWith('https://vault.example.com'));
+      await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(EMAIL));
+      expect(loginMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry after saving when the credentials were cleared', async () => {
+      loginMock.mockRejectedValueOnce(unconfiguredError);
+      setServerMock.mockResolvedValue({
+        state: 'unauthenticated',
+        server_url: 'https://vault.bitwarden.eu',
+        user_email: null,
+      });
+      const onServerChanged = vi.fn();
+      const { user } = setup({ server: unconfiguredServer, onServerChanged });
+
+      await fillCredentials(user);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      await screen.findByRole('alert');
+
+      await user.clear(screen.getByLabelText('Email'));
+      await user.click(screen.getByRole('button', { name: 'Bitwarden EU' }));
+
+      await waitFor(() => expect(onServerChanged).toHaveBeenCalledTimes(1));
+      expect(setServerMock).toHaveBeenCalledWith('https://vault.bitwarden.eu');
+      expect(loginMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves a server without retrying when the picker was opened manually', async () => {
+      setServerMock.mockResolvedValue({
+        state: 'unauthenticated',
+        server_url: 'https://vault.bitwarden.eu',
+        user_email: null,
+      });
+      const { user } = setup({ server: unconfiguredServer });
+
+      await user.click(screen.getByRole('button', { name: /Signing in to/ }));
+      await user.click(await screen.findByRole('button', { name: 'Bitwarden EU' }));
+
+      await waitFor(() => expect(setServerMock).toHaveBeenCalledWith('https://vault.bitwarden.eu'));
+      expect(loginMock).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 });

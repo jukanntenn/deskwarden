@@ -153,6 +153,223 @@ test.describe('Login', () => {
   });
 });
 
+test.describe('Server selection on login', () => {
+  const serverChip = (page: Page) => page.getByRole('button', { name: /Signing in to/ });
+
+  test('shows the effective server and opens and closes the inline picker', async ({ page }) => {
+    await gotoLogin(page);
+
+    await expect(serverChip(page)).toContainText('Signing in to vault.bitwarden.com');
+    await expect(serverChip(page)).toContainText('Bitwarden cloud');
+    await expect(serverChip(page)).toHaveAttribute('aria-expanded', 'false');
+    await expectNoVerticalScroll(page);
+
+    await serverChip(page).click();
+    const group = page.getByRole('group', { name: 'Vault server' });
+    await expect(group).toBeVisible();
+    await expect(serverChip(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Bitwarden US' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByRole('button', { name: 'Bitwarden EU' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    await expect(page.getByRole('button', { name: 'Self-hosted' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    await expect(page.getByText(/Cloud presets use Bitwarden/)).toBeVisible();
+    await expectNoVerticalScroll(page);
+
+    await serverChip(page).click();
+    await expect(group).toHaveCount(0);
+    await expect(page.getByText(/never stored by Deskwarden/)).toBeVisible();
+  });
+
+  test('switches to Bitwarden EU and persists the server that the chip reports', async ({
+    page,
+  }) => {
+    await gotoLogin(page);
+    await serverChip(page).click();
+    await page.getByRole('button', { name: 'Bitwarden EU' }).click();
+
+    await expect(page.getByText('Server set to vault.bitwarden.eu.').first()).toBeVisible();
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([
+      { url: 'https://vault.bitwarden.eu' },
+    ]);
+    await expect(serverChip(page)).toContainText('vault.bitwarden.eu');
+    await expect(serverChip(page)).toContainText('Bitwarden cloud EU');
+    await expect(page.getByRole('group', { name: 'Vault server' })).toHaveCount(0);
+    await expectNoVerticalScroll(page);
+  });
+
+  test('live-probes a self-hosted address and saves it with Enter', async ({ page }) => {
+    await gotoLogin(page, {
+      probeResults: {
+        'https://vault.example.com': {
+          reachable: true,
+          latencyMs: 42,
+          httpStatus: 200,
+          issue: null,
+          tlsTrusted: true,
+          clockSkewSeconds: 0,
+        },
+      },
+    });
+
+    await serverChip(page).click();
+    await page.getByRole('button', { name: 'Self-hosted' }).click();
+    await page.getByLabel('Server address').fill('https://vault.example.com');
+
+    await expect(page.getByText('Server reachable · 42 ms')).toBeVisible();
+    expect(await bridge(page).getCalls('vault_probe_server')).toEqual([
+      { url: 'https://vault.example.com' },
+    ]);
+    await expectNoVerticalScroll(page);
+
+    await page.getByLabel('Server address').press('Enter');
+    await expect(page.getByText('Server set to vault.example.com.').first()).toBeVisible();
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([
+      { url: 'https://vault.example.com' },
+    ]);
+    await expect(serverChip(page)).toContainText('vault.example.com');
+    await expect(serverChip(page)).toContainText('Self-hosted');
+    await expectNoVerticalScroll(page);
+  });
+
+  test('reports unreachable and non-Bitwarden probe results inline', async ({ page }) => {
+    await gotoLogin(page, {
+      probeResults: {
+        'https://down.example.com': {
+          reachable: false,
+          latencyMs: 0,
+          httpStatus: null,
+          issue: 'refused',
+          tlsTrusted: null,
+          clockSkewSeconds: null,
+        },
+        'https://proxy.example.com': {
+          reachable: true,
+          latencyMs: 12,
+          httpStatus: 502,
+          issue: null,
+          tlsTrusted: true,
+          clockSkewSeconds: 0,
+        },
+      },
+    });
+
+    await serverChip(page).click();
+    await page.getByRole('button', { name: 'Self-hosted' }).click();
+    const address = page.getByLabel('Server address');
+
+    await address.fill('https://down.example.com');
+    await expect(page.getByText('Cannot reach server: connection refused')).toBeVisible();
+
+    await address.fill('https://proxy.example.com');
+    await expect(page.getByText('Server answered HTTP 502 — check the address.')).toBeVisible();
+    await expect(page.getByText('Server reachable · 42 ms')).toHaveCount(0);
+  });
+
+  test('rejects a malformed address inline and keeps the editor open', async ({ page }) => {
+    await gotoLogin(page);
+    await serverChip(page).click();
+    await page.getByRole('button', { name: 'Self-hosted' }).click();
+    const address = page.getByLabel('Server address');
+    await address.fill('vault.example.com');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(
+      page.getByText('Enter a plain http(s) server address such as https://vault.example.com')
+    ).toBeVisible();
+    await expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([{ url: 'vault.example.com' }]);
+    await expect(page.getByRole('group', { name: 'Vault server' })).toBeVisible();
+
+    // A Cancel returns to the presets; picking the active region folds it away.
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Bitwarden US' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await page.getByRole('button', { name: 'Bitwarden US' }).click();
+    await expect(page.getByRole('group', { name: 'Vault server' })).toHaveCount(0);
+    expect(await bridge(page).getCalls('vault_set_server')).toHaveLength(1);
+  });
+
+  test('shows the logout requirement inline when the server cannot be switched', async ({
+    page,
+  }) => {
+    await gotoLogin(page, {
+      serverChangeError: {
+        code: 'VAULT_SERVER_CHANGE_NEEDS_LOGOUT',
+        message: 'Sign out before changing the server address',
+        suggestion: 'logout_first',
+      },
+    });
+    await serverChip(page).click();
+    await page.getByRole('button', { name: 'Bitwarden EU' }).click();
+
+    await expect(
+      page.getByText('Sign out of the current account before switching servers.')
+    ).toBeVisible();
+    await expect(serverChip(page)).toContainText('vault.bitwarden.com');
+  });
+
+  test('recovers from an unconfigured server: guides, saves and retries sign-in', async ({
+    page,
+  }) => {
+    await gotoLogin(page, { accountServerUrl: 'https://vault.example.com' });
+    await fillLogin(page);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    const guidance = page.getByRole('alert').filter({
+      hasText: 'Bitwarden cloud rejected these credentials',
+    });
+    await expect(guidance).toBeVisible();
+    await expect(guidance).toContainText('sign-in went to https://vault.bitwarden.com');
+    await expect(page.getByText('Invalid email or password')).toHaveCount(0);
+    await expectNoVerticalScroll(page);
+
+    await page.getByRole('button', { name: 'Self-hosted' }).click();
+    await page.getByLabel('Server address').fill('https://vault.example.com');
+    await expect(page.getByText('Server reachable · 23 ms')).toBeVisible();
+    await expectNoVerticalScroll(page);
+
+    await page.getByRole('button', { name: 'Save & retry' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.locator('header')).toContainText('Unlocked');
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([
+      { url: 'https://vault.example.com' },
+    ]);
+    const logins = await bridge(page).getCalls('vault_login');
+    expect(logins).toHaveLength(2);
+    expect(logins[0]).toEqual({ email: EMAIL, password: PASSWORD, method: null, code: null });
+    expect(logins[1]).toEqual({ email: EMAIL, password: PASSWORD, method: null, code: null });
+    await expectNoVerticalScroll(page);
+  });
+
+  test('recovers with a cloud region preset and retries sign-in', async ({ page }) => {
+    await gotoLogin(page, { accountServerUrl: 'https://vault.bitwarden.eu' });
+    await fillLogin(page);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page.getByRole('alert')).toContainText(
+      'Bitwarden cloud rejected these credentials'
+    );
+    await page.getByRole('button', { name: 'Bitwarden EU' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await bridge(page).getCalls('vault_set_server')).toEqual([
+      { url: 'https://vault.bitwarden.eu' },
+    ]);
+    expect(await bridge(page).getCalls('vault_login')).toHaveLength(2);
+  });
+});
+
 test.describe('Two-factor login', () => {
   async function gotoTwoFactor(page: Page, options: InstallOptions = {}) {
     await gotoLogin(page, { twoFactor: true, providers: PROVIDERS, ...options });

@@ -6,6 +6,8 @@
   "twoFactorInvalid": "双因素验证码无效",
   "twoFactorMethodUnavailable": "此账号未启用该验证方式，请更换一种。",
   "authFailed": "邮箱或密码错误",
+  "serverUnconfigured": "尚未配置密码库服务器",
+  "serverUnconfiguredDetail": "CLI 未设置服务器，因此登录请求发往了 Bitwarden 云端（{{url}}）。如果你的密码库在自建服务器或欧盟区域，请选择正确的服务器后继续。",
   "cliNotFound": "未找到 Bitwarden CLI (bw)。请安装后重启 Deskwarden 再重试。",
   "cliNotFoundPaths": "Deskwarden 已查找：{{paths}}",
   "cliError": "Bitwarden CLI 出错。请检查 bw 状态。",
@@ -103,6 +105,49 @@
     "noPassword": "该条目没有密码。",
     "injectionBlocked": "注入被阻止。请尝试以管理员身份运行 Deskwarden。",
     "targetFocusLost": "目标窗口失去焦点。请点击目标输入框后重试。"
+  },
+  "server": {
+    "checking": "正在检查密码库服务器…",
+    "signingInTo": "登录到",
+    "change": "更改",
+    "close": "收起",
+    "kind": {
+      "cloud": "Bitwarden 云端",
+      "cloudEu": "Bitwarden 欧盟云端",
+      "selfHosted": "自建服务器"
+    },
+    "chooseLabel": "密码库服务器",
+    "preset": {
+      "us": "Bitwarden 美国",
+      "eu": "Bitwarden 欧盟",
+      "self": "自建服务器"
+    },
+    "urlLabel": "服务器地址",
+    "placeholder": "https://vault.example.com",
+    "save": "保存",
+    "saving": "保存中…",
+    "saveAndRetry": "保存并重试",
+    "cancel": "取消",
+    "saved": "服务器已设为 {{host}}。",
+    "cloudNote": "云端预设使用 Bitwarden 托管服务器；Vaultwarden 或私有服务器请选择「自建服务器」。",
+    "needsLogout": "请先退出当前账号，再切换服务器。",
+    "guidance": {
+      "title": "Bitwarden 云端拒绝了这些凭据",
+      "body": "尚未配置服务器，登录请求发往了 {{url}}。选择你的密码库服务器，Deskwarden 会用上方信息自动重试。"
+    },
+    "probe": {
+      "checking": "正在检查服务器…",
+      "ok": "服务器可达 · {{ms}} ms",
+      "http": "服务器返回 HTTP {{status}}——请检查地址。",
+      "issue": {
+        "refused": "无法连接服务器：连接被拒绝",
+        "timeout": "无法连接服务器：连接超时",
+        "dns": "无法连接服务器：域名无法解析",
+        "reset": "无法连接服务器：连接被重置",
+        "tls": "无法连接服务器：证书不受信任",
+        "unknown": "无法连接服务器：连接失败"
+      }
+    }
   },
   "diag": {
     "title": "环境检查",

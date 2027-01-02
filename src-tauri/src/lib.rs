@@ -165,6 +165,7 @@ pub fn run() {
             commands::vault::vault_status,
             commands::vault::vault_diagnose,
             commands::vault::vault_set_server,
+            commands::vault::vault_probe_server,
             commands::vault::vault_login,
             commands::vault::vault_unlock,
             commands::vault::vault_lock,

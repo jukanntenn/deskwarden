@@ -140,6 +140,26 @@ describe('formatError', () => {
     ).toBe('vault:invalidServerUrl');
   });
 
+  it('explains an unconfigured profile that hit the cloud default', () => {
+    const ti = ((key: string, opts?: Record<string, unknown>) =>
+      opts ? key + ' ' + JSON.stringify(opts) : key) as never;
+    const out = formatError(
+      {
+        code: 'VAULT_SERVER_UNCONFIGURED',
+        message: 'No vault server configured',
+        context: { url: 'https://vault.bitwarden.com' },
+        suggestion: 'set_server_url',
+      },
+      ti
+    );
+    expect(out.title).toBe('vault:serverUnconfigured');
+    expect(out.description).toContain('vault:serverUnconfiguredDetail');
+    expect(out.description).toContain('https://vault.bitwarden.com');
+    expect(out.suggestion).toBe('errors:suggestion.setServerUrl');
+    const noContext = formatError({ code: 'VAULT_SERVER_UNCONFIGURED', message: 'x' }, ti);
+    expect(noContext.description).toContain('""');
+  });
+
   it('maps the hotkey error to the dedicated settings message', () => {
     const out = formatError({ code: 'CONFIG_INVALID_HOTKEY', message: 'x' }, t);
     expect(out.title).toBe('settings:hotkey.invalid');

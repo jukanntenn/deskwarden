@@ -1,6 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Settings, VaultStatus, CipherSummary, LoginOutcome, VaultDiagnostics } from './types';
+import type {
+  Settings,
+  VaultStatus,
+  CipherSummary,
+  LoginOutcome,
+  VaultDiagnostics,
+  ServerProbe,
+} from './types';
 
 /** Read all dynamic settings from the store (spec 09 §5.4). */
 export async function settingsGet(): Promise<Settings> {
@@ -68,6 +75,13 @@ export async function vaultDiagnose(): Promise<VaultDiagnostics> {
  */
 export async function vaultSetServer(url: string): Promise<VaultStatus> {
   return invoke<VaultStatus>('vault_set_server', { url });
+}
+/**
+ * Probe a candidate server address (`GET <url>/api/config`, no credentials)
+ * without saving it — powers the live reachability check in the server picker.
+ */
+export async function vaultProbeServer(url: string): Promise<ServerProbe> {
+  return invoke<ServerProbe>('vault_probe_server', { url });
 }
 
 /** Overlay commands (spec 05 §5.4). */

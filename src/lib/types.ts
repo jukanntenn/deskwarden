@@ -95,6 +95,16 @@ export interface CliDiagnosis {
 /** Coarse reason a server probe failed. */
 export type ServerIssue = 'refused' | 'timeout' | 'dns' | 'reset' | 'tls' | 'unknown';
 
+/** Live probe result for a candidate server URL (`vault_probe_server`). */
+export interface ServerProbe {
+  reachable: boolean;
+  latencyMs: number;
+  httpStatus: number | null;
+  issue: ServerIssue | null;
+  tlsTrusted: boolean | null;
+  clockSkewSeconds: number | null;
+}
+
 /** Reachability / trust / clock facts about the configured server. */
 export interface ServerDiagnosis {
   /** `false` = no server configured; the CLI defaults to Bitwarden cloud. */

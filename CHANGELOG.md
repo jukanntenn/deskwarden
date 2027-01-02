@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 不能替代 changelog 条目。发版前条目必须先写好并通过 review，`release.py`
 会检查对应版本段落存在，CI 从本文件提取 GitHub Release notes。
 
+## [Unreleased]
+
+### Added
+
+- **Server selection on the sign-in screen**: a compact row always shows which
+  vault server the CLI will use, and opens an inline picker for Bitwarden US,
+  Bitwarden EU or a self-hosted address that is reachability-checked as you
+  type.
+- **Unconfigured-server recovery**: when `bw login` fails because no server is
+  set (the CLI quietly targets Bitwarden cloud), Deskwarden explains what
+  happened, opens the server picker with the right guidance, and retries the
+  sign-in automatically once a server is saved.
+
 ## [0.2.0-alpha.6] - 2026-12-30
 
 ### Added

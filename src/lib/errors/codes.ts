@@ -30,6 +30,7 @@ const ERROR_I18N_MAP: Record<string, string> = {
   VAULT_TWO_FACTOR_INVALID: 'vault:twoFactorInvalid',
   VAULT_TWO_FACTOR_METHOD_UNAVAILABLE: 'vault:twoFactorMethodUnavailable',
   VAULT_AUTH_FAILED: 'vault:authFailed',
+  VAULT_SERVER_UNCONFIGURED: 'vault:serverUnconfigured',
   VAULT_SERVER_UNREACHABLE: 'vault:serverUnreachable',
   VAULT_SERVER_TLS_REJECTED: 'vault:serverTlsRejected',
   VAULT_CLOCK_SKEW: 'vault:clockSkew',
@@ -58,6 +59,7 @@ const SUGGESTION_I18N_MAP: Record<string, string> = {
   retry_totp: 'errors:suggestion.retryTotp',
   choose_two_factor_method: 'errors:suggestion.chooseTwoFactorMethod',
   check_credentials: 'errors:suggestion.checkCredentials',
+  set_server_url: 'errors:suggestion.setServerUrl',
   check_server: 'errors:suggestion.checkServer',
   trust_server_cert: 'errors:suggestion.trustServerCert',
   sync_clock: 'errors:suggestion.syncClock',
@@ -83,6 +85,11 @@ export function formatError(
   if (e.code === 'VAULT_TWO_FACTOR_REQUIRED' && Array.isArray(e.context?.providers)) {
     const names = (e.context!.providers as Array<{ name: string }>).map((p) => p.name).join(', ');
     description = names || description;
+  }
+  if (e.code === 'VAULT_SERVER_UNCONFIGURED') {
+    description = `${e.message}\n${t('vault:serverUnconfiguredDetail', {
+      url: e.context?.url ?? '',
+    })}`;
   }
   if (e.code === 'VAULT_SERVER_UNREACHABLE') {
     description = `${description}\n${t('vault:serverUnreachableDetail', {

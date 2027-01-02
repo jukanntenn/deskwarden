@@ -861,6 +861,30 @@ pub async fn login(
     Err(classify_failure(resp.error_code, resp.message))
 }
 
+/// Refine a failed `bw login` error with what `bw status` knows about the
+/// CLI profile.
+///
+/// `bw` silently falls back to Bitwarden cloud when no server is configured
+/// (`serverUrl: null`), so a self-hosted (or EU) account fails with a generic
+/// "Username or password is incorrect". When the profile is unauthenticated
+/// and has no server, surface
+/// [`AppError::VaultServerUnconfigured`] instead — the UI then offers the
+/// region/server picker and retries the sign-in. Any other failure, a
+/// configured server, or a profile that already holds an account (whose auth
+/// failure is an account conflict, not a server guess) is left untouched.
+pub fn refine_login_error(err: AppError, status: Option<&VaultStatus>) -> AppError {
+    match (err, status) {
+        (AppError::VaultAuthFailed, Some(st))
+            if st.state == VaultState::Unauthenticated && st.server_url.is_none() =>
+        {
+            AppError::VaultServerUnconfigured {
+                url: DEFAULT_CLOUD_URL.to_string(),
+            }
+        }
+        (other, _) => other,
+    }
+}
+
 /// Extract the account email from the CLI's "already logged in" message.
 /// Live shape (`bw 2026.7.0`): `You are already logged in as <email>.`
 fn already_logged_in_email(message: &Option<String>) -> Option<String> {
@@ -1474,6 +1498,60 @@ mod tests {
             Some("Logout required before server config update.".into()),
         );
         assert!(matches!(err, AppError::VaultServerChangeNeedsLogout));
+    }
+
+    #[test]
+    fn unconfigured_profile_auth_failure_becomes_server_unconfigured() {
+        let unconfigured = VaultStatus {
+            state: VaultState::Unauthenticated,
+            server_url: None,
+            user_email: None,
+        };
+        match refine_login_error(AppError::VaultAuthFailed, Some(&unconfigured)) {
+            AppError::VaultServerUnconfigured { url } => {
+                assert_eq!(url, DEFAULT_CLOUD_URL);
+            }
+            other => panic!("expected VaultServerUnconfigured, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn refine_login_error_keeps_other_outcomes() {
+        let unconfigured = VaultStatus {
+            state: VaultState::Unauthenticated,
+            server_url: None,
+            user_email: None,
+        };
+        let configured = VaultStatus {
+            server_url: Some("https://vault.example.com".into()),
+            ..unconfigured.clone()
+        };
+        let locked = VaultStatus {
+            state: VaultState::Locked,
+            ..unconfigured.clone()
+        };
+
+        // A configured server keeps the credential error.
+        assert!(matches!(
+            refine_login_error(AppError::VaultAuthFailed, Some(&configured)),
+            AppError::VaultAuthFailed
+        ));
+        // A logged-in profile failing auth is an account conflict, not a
+        // missing server.
+        assert!(matches!(
+            refine_login_error(AppError::VaultAuthFailed, Some(&locked)),
+            AppError::VaultAuthFailed
+        ));
+        // Unknown status (status probe failed) keeps the original error.
+        assert!(matches!(
+            refine_login_error(AppError::VaultAuthFailed, None),
+            AppError::VaultAuthFailed
+        ));
+        // Only auth failures are refined.
+        assert!(matches!(
+            refine_login_error(AppError::VaultTwoFactorInvalid, Some(&unconfigured)),
+            AppError::VaultTwoFactorInvalid
+        ));
     }
 
     #[test]

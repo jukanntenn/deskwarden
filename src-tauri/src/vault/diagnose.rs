@@ -88,8 +88,10 @@ pub struct VaultDiagnostics {
     pub ca_cert: Option<String>,
 }
 
-/// Outcome of one probe request.
-#[derive(Debug, Clone)]
+/// Outcome of one probe request. Serialized for `vault_probe_server` so the
+/// login screen can show live reachability while the user types a server URL.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerProbe {
     pub reachable: bool,
     pub latency_ms: u64,

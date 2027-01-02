@@ -47,14 +47,24 @@ vi.mock('./app/LoginForm', () => ({
   LoginForm: ({
     defaultEmail,
     onSuccess,
+    server,
+    onServerChanged,
   }: {
     defaultEmail?: string;
     onSuccess: (email: string) => void;
+    server?: { configured: boolean; url: string } | null;
+    onServerChanged?: () => void;
   }) => (
     <div data-testid="login-view">
       <span data-testid="login-default-email">{defaultEmail}</span>
+      <span data-testid="login-server">
+        {server ? `${server.configured}:${server.url}` : 'none'}
+      </span>
       <button type="button" onClick={() => onSuccess('alice@example.com')}>
         mock-login-success
+      </button>
+      <button type="button" onClick={() => onServerChanged?.()}>
+        mock-server-changed
       </button>
     </div>
   ),
@@ -239,10 +249,26 @@ describe('App boot', () => {
     await screen.findByTestId('login-view');
 
     expect(screen.getByTestId('login-default-email')).toHaveTextContent('saved@example.com');
+    expect(screen.getByTestId('login-server')).toHaveTextContent('true:https://vault.example.com');
     expect(screen.getByTestId('header-state')).toHaveTextContent('unauthenticated');
     expect(screen.getByTestId('header-lang')).toHaveTextContent('en');
     expect(screen.getByTestId('toaster')).toHaveAttribute('data-theme', 'dark');
     expect(screen.getByTestId('toaster')).toHaveAttribute('data-position', 'top-center');
+  });
+
+  it('renders the login view without server facts while diagnostics are pending', async () => {
+    const diagnosis = deferred<VaultDiagnostics>();
+    vaultDiagnoseMock.mockReturnValue(diagnosis.promise);
+    render(<App />);
+    await screen.findByTestId('login-view');
+
+    expect(screen.getByTestId('login-server')).toHaveTextContent('none');
+
+    await act(async () => {
+      diagnosis.resolve(DIAGNOSIS);
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('login-server')).toHaveTextContent('true:https://vault.example.com');
   });
 
   it('shows the unlock view with the account email for a locked vault', async () => {
@@ -500,6 +526,18 @@ describe('App environment diagnostics', () => {
 
     fireEvent.click(screen.getByText('env-server-changed'));
     await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(vaultStatusMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('rechecks diagnostics and status when the login form saves a server', async () => {
+    render(<App />);
+    await screen.findByTestId('login-view');
+    await screen.findByRole('button', { name: 'Environment check' });
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'mock-server-changed' }));
+
+    await waitFor(() => expect(vaultDiagnoseMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(vaultStatusMock).toHaveBeenCalledTimes(2));
   });
 });
