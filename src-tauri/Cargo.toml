@@ -1,6 +1,6 @@
 [package]
 name = "deskwarden"
-version = "0.2.0-alpha.6"
+version = "0.2.0-alpha.7"
 authors = ["Deskwarden Team"]
 description = "Bitwarden quick-fill menu near cursor"
 license = "MIT"
