@@ -100,10 +100,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows 安装包（NSIS，当前用户安装，无需管理员权限）与应用内更新
   通道（updater）的初始版本。
 
-[Unreleased]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.6...HEAD
-[0.2.0-alpha.6]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.5...v0.2.0-alpha.6
-[0.2.0-alpha.5]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.4...v0.2.0-alpha.5
-[0.2.0-alpha.4]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.3...v0.2.0-alpha.4
-[0.2.0-alpha.3]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.2...v0.2.0-alpha.3
-[0.2.0-alpha.2]: https://github.com/SAARTowb/deskwarden/compare/v0.2.0-alpha.1...v0.2.0-alpha.2
-[0.2.0-alpha.1]: https://github.com/SAARTowb/deskwarden/commits/v0.2.0-alpha.1
+[Unreleased]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.7...HEAD
+[0.2.0-alpha.7]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.6...v0.2.0-alpha.7
+[0.2.0-alpha.6]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.5...v0.2.0-alpha.6
+[0.2.0-alpha.5]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.4...v0.2.0-alpha.5
+[0.2.0-alpha.4]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.3...v0.2.0-alpha.4
+[0.2.0-alpha.3]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.2...v0.2.0-alpha.3
+[0.2.0-alpha.2]: https://github.com/jukanntenn/deskwarden/compare/v0.2.0-alpha.1...v0.2.0-alpha.2
+[0.2.0-alpha.1]: https://github.com/jukanntenn/deskwarden/commits/v0.2.0-alpha.1
