@@ -63,9 +63,13 @@ pub fn unregister(app: &AppHandle) -> AppResult<()> {
 pub fn handle_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
     // Only react on key press (not release).
     if matches!(event.state, ShortcutState::Pressed) {
-        if let Err(e) = overlay::toggle(app) {
-            tracing::warn!(error = %e.error_code(), "overlay toggle failed");
-        }
+        // The hotkey is the app's primary entry point and never reaches the
+        // Tauri command layer, so it is instrumented separately: without
+        // this, the most common user action would be the one action with
+        // no operation id in the log.
+        let _ = crate::telemetry::diagnostics::run_command_sync("hotkey_toggle", || {
+            overlay::toggle(app)
+        });
     }
 }
 

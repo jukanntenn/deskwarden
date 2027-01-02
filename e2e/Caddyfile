@@ -1,0 +1,22 @@
+# HTTPS front for the e2e Vaultwarden.
+#
+# `tls internal` makes Caddy run its own CA. The CA and the issued leaf live in
+# the `caddy-data` volume, so the root certificate is stable across
+# `docker compose down` / restarts: export it once (scripts/e2e.ps1 trust-ca)
+# and every client on the host keeps trusting it.
+#
+# Both `localhost` and `127.0.0.1` are named so the certificate carries the two
+# SANs the CLI might resolve to.
+
+{
+	admin 0.0.0.0:2019
+}
+
+https://localhost:8443, https://127.0.0.1:8443 {
+	tls internal
+	reverse_proxy vaultwarden:80
+	log {
+		output stdout
+		level ERROR
+	}
+}

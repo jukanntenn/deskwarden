@@ -1,21 +1,20 @@
-# 已持久化但未接线的设置项
+# 仍已持久化但未接线的设置项
 
 Status: implemented
 
 ## Problem
 
-设置界面与配置文件已经包含若干偏好项，但运行时只实现了其中一部分消费者。删除字段会造成 schema 与界面反复，保留字段则需要明确其当前行为，避免维护者误以为设置已生效。
+设置界面与配置文件里仍有几项偏好没有运行时消费者。删除字段会让 schema 与界面反复，保留字段则需要明确当前行为，避免维护者误以为设置已经生效。
 
 ## Decision
 
-字段保留在 schema、校验与设置界面中，运行时按固定行为执行：
+这些字段保留在 schema、校验与设置界面中，运行时按固定行为执行：
 
-- 主题固定使用亮色 token（`.dark` 样式存在但没有切换逻辑）。
-- 没有自动锁定计时器。
-- overlay 快捷键固定映射（Enter 密码、Ctrl/Cmd+Enter 用户名后密码、Alt+Enter 用户名），不读取 `autofill_default_action`。
-- `last_email` 没有写入控件，也不预填登录表单。
-- 前端启动语言由 localStorage 与 navigator 决定，不读取 store 的 `language`；设置页写入该键只用于回显。
+- `autofill_default_action` 只被设置页回显与保存；overlay 键位固定映射（Enter 密码、Ctrl/Cmd+Enter 用户名后密码、Alt+Enter 用户名），不读取它。
+- `auto_lock` 只被设置页回显与保存；没有自动锁定计时器。
 - TOML 的 `vault.list_cache_ttl_seconds`、`security.default_auto_lock`、`updater.enabled`、`updater.check_interval_hours`、`updater.endpoint` 不被运行时读取。
+
+`theme`、`language`、`last_email`、`hotkey` 与 `overlay_width`/`overlay_height` 已经接线，行为记录在 [config.md](config.md)，不属于本决策范围。
 
 ## Alternatives considered
 
@@ -24,5 +23,5 @@ Status: implemented
 
 ## Consequences
 
-- 用户修改这些设置会被保存并回显，但不改变行为。
-- 接线时同一提交内更新 [config.md](config.md) 的“运行时消费”列与相关 subsystem 页（[overlay.md](overlay.md)、[frontend.md](frontend.md)、[packaging.md](packaging.md)、[security.md](security.md)）；主题切换需同时驱动 `.dark` 类与 `themeAtom`，自动锁定需新增锁定流程与设置页测试。
+- 用户修改 `autofill_default_action` 与 `auto_lock` 会被保存并回显，但不改变行为。
+- 接线时同一提交内更新 [config.md](config.md) 的“运行时消费/读取方”列与相关领域页（[overlay.md](overlay.md)、[frontend.md](frontend.md)、[packaging.md](packaging.md)、[security.md](security.md)），并新增或更新对应测试。

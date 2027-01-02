@@ -16,12 +16,12 @@ export function Toggle({ checked, onCheckedChange, className, ...rest }: SwitchP
       checked={checked}
       onCheckedChange={onCheckedChange}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-[var(--color-secondary)] transition-colors data-[checked]:bg-[var(--color-primary)]',
+        'bg-input focus-visible:ring-ring focus-visible:ring-offset-background data-[checked]:bg-primary relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
         className
       )}
       {...rest}
     >
-      <Switch.Thumb className="pointer-events-none block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[checked]:translate-x-[22px]" />
+      <Switch.Thumb className="block h-4 w-4 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-[checked]:translate-x-[18px]" />
     </Switch.Root>
   );
 }

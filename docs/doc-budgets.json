@@ -4,8 +4,8 @@
     "ceiling": 800
   },
   "docs/architecture.md": {
-    "target": 1250,
-    "ceiling": 1425
+    "target": 1450,
+    "ceiling": 1600
   },
   "docs/decision-current-user-nsis.md": {
     "target": 375,
@@ -32,55 +32,55 @@
     "ceiling": 450
   },
   "docs/development.md": {
-    "target": 575,
-    "ceiling": 650
+    "target": 750,
+    "ceiling": 850
   },
   "docs/glossary.md": {
-    "target": 475,
-    "ceiling": 550
+    "target": 625,
+    "ceiling": 700
   },
   "docs/README.md": {
     "target": 700,
     "ceiling": 775
   },
   "docs/autofill.md": {
-    "target": 675,
-    "ceiling": 775
+    "target": 900,
+    "ceiling": 1000
   },
   "docs/config.md": {
-    "target": 825,
-    "ceiling": 925
+    "target": 1000,
+    "ceiling": 1100
   },
   "docs/errors.md": {
-    "target": 525,
-    "ceiling": 600
-  },
-  "docs/frontend.md": {
     "target": 825,
     "ceiling": 925
+  },
+  "docs/frontend.md": {
+    "target": 1475,
+    "ceiling": 1625
   },
   "docs/i18n.md": {
     "target": 300,
     "ceiling": 350
   },
   "docs/overlay.md": {
-    "target": 900,
-    "ceiling": 1025
+    "target": 1100,
+    "ceiling": 1225
   },
   "docs/packaging.md": {
-    "target": 700,
-    "ceiling": 800
+    "target": 825,
+    "ceiling": 925
   },
   "docs/security.md": {
     "target": 775,
     "ceiling": 875
   },
   "docs/telemetry.md": {
-    "target": 500,
-    "ceiling": 575
+    "target": 875,
+    "ceiling": 975
   },
   "docs/vault.md": {
-    "target": 1475,
-    "ceiling": 1675
+    "target": 2025,
+    "ceiling": 2225
   }
 }

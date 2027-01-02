@@ -89,7 +89,7 @@ ladder, never from drop shadows or gradient washes.
    fallback: the pill summons at the stand-in cursor. All sample data.
 4. **How it works** — three hairline columns, mono ordinals `01/02/03`.
 5. **Features** — 2×3 hairline-ruled grid, lucide icons at `h-4 w-4` in muted
-   color, six facts sourced from the specs (no invented features).
+   color, six facts sourced from the docs (no invented features).
 6. **Security** — mono pipeline diagram (`bw.exe → session key → SendInput`)
    plus four verifiable bullets and a source link. The trust core.
 7. **Open-source band** — single surface-tinted strip.

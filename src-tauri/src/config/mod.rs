@@ -69,6 +69,13 @@ pub struct VaultConfig {
     /// Override path to `bw.exe`. Empty = auto-detect.
     #[serde(default)]
     pub bw_path: String,
+    /// PEM bundle with an extra root CA the CLI should trust — for a
+    /// self-hosted server on a private CA. Injected into every `bw` spawn as
+    /// `NODE_EXTRA_CA_CERTS` and into the diagnostics probe. Relative paths
+    /// resolve against the config directory. Empty = platform store only.
+    /// Overridden by the `DESKWARDEN_CA_CERT` env var.
+    #[serde(default)]
+    pub ca_cert_path: String,
     /// Vault summary cache TTL in seconds.
     #[serde(default = "default_list_cache_ttl")]
     pub list_cache_ttl_seconds: u64,
@@ -134,8 +141,32 @@ impl Default for VaultConfig {
     fn default() -> Self {
         Self {
             bw_path: String::new(),
+            ca_cert_path: String::new(),
             list_cache_ttl_seconds: default_list_cache_ttl(),
         }
+    }
+}
+
+impl DeskwardenConfig {
+    /// The CA bundle to inject into `bw` spawns: `DESKWARDEN_CA_CERT` wins
+    /// over the TOML value; a relative TOML path sits next to the config.
+    /// `None` when nothing is configured (platform trust only).
+    pub fn effective_ca_cert_path(&self) -> Option<PathBuf> {
+        if let Ok(env) = std::env::var("DESKWARDEN_CA_CERT") {
+            if !env.trim().is_empty() {
+                return Some(PathBuf::from(env.trim()));
+            }
+        }
+        let raw = self.vault.ca_cert_path.trim();
+        if raw.is_empty() {
+            return None;
+        }
+        let p = PathBuf::from(raw);
+        Some(if p.is_absolute() {
+            p
+        } else {
+            Self::config_path().ok()?.parent()?.join(p)
+        })
     }
 }
 impl Default for SecurityConfig {
@@ -273,6 +304,7 @@ mod tests {
         let cfg = DeskwardenConfig::default();
         assert_eq!(cfg.meta.config_version, CURRENT_CONFIG_VERSION);
         assert!(cfg.vault.bw_path.is_empty());
+        assert!(cfg.vault.ca_cert_path.is_empty());
         assert_eq!(cfg.vault.list_cache_ttl_seconds, 300);
         assert_eq!(cfg.security.default_auto_lock, "on_app_exit");
         assert_eq!(cfg.telemetry.log_level, "info");
@@ -301,6 +333,27 @@ last_modified = "2026-08-05"
         let cfg: DeskwardenConfig = toml::from_str(text).unwrap();
         assert_eq!(cfg.vault.list_cache_ttl_seconds, 300);
         assert_eq!(cfg.telemetry.log_level, "info");
+    }
+
+    /// A relative `ca_cert_path` sits next to the TOML; the env var wins
+    /// over the file (skipped when the developer has it set).
+    #[test]
+    fn relative_ca_path_resolves_next_to_config() {
+        if std::env::var_os("DESKWARDEN_CA_CERT").is_some() {
+            return;
+        }
+        let mut cfg = DeskwardenConfig::default();
+        assert!(cfg.effective_ca_cert_path().is_none());
+        cfg.vault.ca_cert_path = "ca\\root.crt".into();
+        let p = cfg.effective_ca_cert_path().unwrap();
+        assert!(p.is_absolute(), "{}", p.display());
+        assert!(p.ends_with("ca\\root.crt"), "{}", p.display());
+        assert!(p.to_string_lossy().contains("deskwarden"));
+        cfg.vault.ca_cert_path = r"C:\certs\root.crt".into();
+        assert_eq!(
+            cfg.effective_ca_cert_path().unwrap(),
+            PathBuf::from(r"C:\certs\root.crt")
+        );
     }
 
     #[test]

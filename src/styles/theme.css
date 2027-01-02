@@ -3,47 +3,141 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens (teal/cyan, kept from the prior ui-redesign). Migrated from
- * the old shadcn CSS variables to Tailwind v4 @theme (spec 10 §3.1).
+ * Deskwarden design tokens — "Quiet Vault".
+ *
+ * A calm teal palette on soft porcelain surfaces in light mode and deep
+ * slate-teal surfaces in dark mode. A single teal accent carries primary
+ * actions, selection and focus; tonal surfaces and hairline borders do the
+ * rest of the structural work (spec 10 §3.1).
  */
 @theme {
-  --color-background: hsl(170 40% 98%);
-  --color-foreground: hsl(172 50% 15%);
-  --color-muted: hsl(170 30% 94%);
-  --color-muted-foreground: hsl(172 15% 42%);
-  --color-primary: hsl(172 85% 35%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  --color-secondary: hsl(170 30% 92%);
-  --color-secondary-foreground: hsl(172 50% 15%);
-  --color-accent: hsl(178 70% 45%);
-  --color-accent-foreground: hsl(0 0% 100%);
-  --color-destructive: hsl(0 72% 50%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(170 25% 88%);
-  --color-input: hsl(170 25% 88%);
-  --color-ring: hsl(172 85% 35%);
+  --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  /* Light theme (default) */
+  --color-background: hsl(165 28% 96%);
+  --color-foreground: hsl(175 45% 11%);
   --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(172 50% 15%);
+  --color-card-foreground: hsl(175 45% 11%);
+  --color-popover: hsl(0 0% 100%);
+  --color-popover-foreground: hsl(175 45% 11%);
+  --color-muted: hsl(168 25% 93%);
+  --color-muted-foreground: hsl(173 14% 38%);
+  --color-secondary: hsl(168 26% 91%);
+  --color-secondary-foreground: hsl(175 42% 14%);
+  --color-primary: hsl(173 82% 27%);
+  --color-primary-hover: hsl(173 84% 22%);
+  --color-primary-foreground: hsl(0 0% 100%);
+  --color-primary-soft: hsl(172 58% 93%);
+  --color-primary-soft-foreground: hsl(174 78% 22%);
+  --color-destructive: hsl(0 72% 47%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+  --color-destructive-soft: hsl(0 80% 96%);
+  --color-destructive-soft-foreground: hsl(0 70% 40%);
+  --color-success: hsl(152 65% 32%);
+  --color-success-soft: hsl(151 60% 93%);
+  --color-success-soft-foreground: hsl(152 70% 24%);
+  --color-warning: hsl(32 92% 38%);
+  --color-warning-soft: hsl(38 95% 92%);
+  --color-warning-soft-foreground: hsl(28 80% 30%);
+  --color-border: hsl(170 22% 87%);
+  --color-input: hsl(170 20% 82%);
+  --color-ring: hsl(173 80% 36%);
+
   --radius: 0.75rem;
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --animate-fade-in: fade-in 0.18s ease-out both;
+  --animate-scale-in: scale-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-up: slide-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/*
+ * Dark theme overrides. Kept as plain CSS (not @theme) so the same custom
+ * properties consumed by the generated utilities are swapped in place.
+ */
+.dark {
+  --color-background: hsl(186 30% 7%);
+  --color-foreground: hsl(170 22% 93%);
+  --color-card: hsl(186 24% 10%);
+  --color-card-foreground: hsl(170 22% 93%);
+  --color-popover: hsl(186 24% 13%);
+  --color-popover-foreground: hsl(170 22% 93%);
+  --color-muted: hsl(186 18% 15%);
+  --color-muted-foreground: hsl(173 12% 64%);
+  --color-secondary: hsl(186 18% 16%);
+  --color-secondary-foreground: hsl(170 22% 93%);
+  --color-primary: hsl(172 62% 46%);
+  --color-primary-hover: hsl(172 66% 54%);
+  --color-primary-foreground: hsl(186 45% 8%);
+  --color-primary-soft: hsl(174 45% 15%);
+  --color-primary-soft-foreground: hsl(171 70% 76%);
+  --color-destructive: hsl(0 72% 60%);
+  --color-destructive-foreground: hsl(186 45% 8%);
+  --color-destructive-soft: hsl(0 50% 18%);
+  --color-destructive-soft-foreground: hsl(0 80% 78%);
+  --color-success: hsl(151 55% 52%);
+  --color-success-soft: hsl(152 40% 15%);
+  --color-success-soft-foreground: hsl(150 60% 72%);
+  --color-warning: hsl(38 85% 58%);
+  --color-warning-soft: hsl(34 45% 16%);
+  --color-warning-soft-foreground: hsl(38 85% 72%);
+  --color-border: hsl(186 14% 19%);
+  --color-input: hsl(186 14% 25%);
+  --color-ring: hsl(172 64% 48%);
+}
+
+/* Elevation vocabulary: light theme keeps shadows soft and teal-tinted. */
+:root {
+  --shadow-card: 0 1px 2px 0 hsl(173 40% 12% / 0.04), 0 10px 28px -16px hsl(173 40% 12% / 0.18);
+  --shadow-popover:
+    0 4px 12px -2px hsl(173 40% 12% / 0.1), 0 14px 36px -10px hsl(173 40% 12% / 0.2);
+  --shadow-overlay: 0 16px 48px -10px hsl(173 45% 10% / 0.38), 0 2px 8px hsl(173 45% 10% / 0.14);
 }
 
 .dark {
-  --color-background: hsl(172 45% 9%);
-  --color-foreground: hsl(170 30% 95%);
-  --color-muted: hsl(172 30% 16%);
-  --color-muted-foreground: hsl(170 15% 65%);
-  --color-primary: hsl(172 75% 45%);
-  --color-primary-foreground: hsl(172 45% 9%);
-  --color-secondary: hsl(172 30% 18%);
-  --color-secondary-foreground: hsl(170 30% 95%);
-  --color-accent: hsl(178 60% 50%);
-  --color-accent-foreground: hsl(172 45% 9%);
-  --color-destructive: hsl(0 62% 55%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(172 30% 22%);
-  --color-input: hsl(172 30% 22%);
-  --color-ring: hsl(172 75% 45%);
-  --color-card: hsl(172 40% 12%);
-  --color-card-foreground: hsl(170 30% 95%);
+  --shadow-card: 0 1px 2px 0 hsl(0 0% 0% / 0.3), 0 12px 32px -18px hsl(0 0% 0% / 0.7);
+  --shadow-popover: 0 8px 24px -4px hsl(0 0% 0% / 0.55), 0 2px 6px hsl(0 0% 0% / 0.4);
+  --shadow-overlay: 0 20px 56px -12px hsl(0 0% 0% / 0.75), 0 2px 10px hsl(0 0% 0% / 0.5);
+}
+
+@layer utilities {
+  .shadow-card {
+    box-shadow: var(--shadow-card);
+  }
+  .shadow-popover {
+    box-shadow: var(--shadow-popover);
+  }
+  .shadow-overlay {
+    box-shadow: var(--shadow-overlay);
+  }
 }

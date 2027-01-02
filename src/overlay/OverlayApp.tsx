@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listen } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 
-import { autofillInject, overlayHide, vaultListItems } from '../lib/settings';
+import { autofillInject, overlayHide, settingsGet, vaultListItems } from '../lib/settings';
+import { normalizeLanguage, setLanguage } from '../lib/i18n';
+import { useTheme } from '../lib/theme-provider';
 import { useErrorHandler } from '../lib/errors/useErrorHandler';
 import type { AutofillAction, CipherSummary } from '../lib/types';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { FillingProgress } from './FillingProgress';
-import { ItemList, clampSelection, filterItems, itemAtSelection } from './ItemList';
+import { ItemList, clampSelection, filterItems } from './ItemList';
 import { OverlayStatus } from './OverlayStatus';
 import { SearchBox } from './SearchBox';
 import { useOverlayMachine } from './useOverlayMachine';
 
 export function OverlayApp() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { resolvedTheme } = useTheme();
   const { handleError } = useErrorHandler();
   const queryClient = useQueryClient();
   const [machineState, dispatch] = useOverlayMachine();
@@ -24,6 +27,11 @@ export function OverlayApp() {
   // Bumped on every summon so the search input can re-take focus (the
   // overlay window is reused, so the input loses focus while hidden).
   const [focusSignal, setFocusSignal] = useState(0);
+  // Synchronous single-flight latch for a fill. `machineState` only reflects
+  // the dispatch after React re-renders, so two triggers arriving in the same
+  // frame (double-click, click + Enter, key repeat) could otherwise both pass
+  // the state check and inject the secret twice into the target.
+  const injectionInFlight = useRef(false);
 
   // Vault items: cached on the Rust side, served instantly on cache hit.
   const {
@@ -31,6 +39,7 @@ export function OverlayApp() {
     error,
     isLoading,
     isFetching,
+    refetch,
   } = useQuery<CipherSummary[]>({
     queryKey: ['vault-items'],
     queryFn: vaultListItems,
@@ -43,6 +52,26 @@ export function OverlayApp() {
   useEffect(() => {
     if (error) handleError(error);
   }, [error, handleError]);
+
+  // The overlay shares the persisted language with the main window. Apply it
+  // on mount so a freshly opened overlay never starts in the wrong locale.
+  useEffect(() => {
+    let active = true;
+    settingsGet()
+      .then((settings) => {
+        if (!active || !settings.language) return;
+        const stored = normalizeLanguage(settings.language);
+        if (stored !== normalizeLanguage(i18n.language)) {
+          void setLanguage(stored);
+        }
+      })
+      .catch(() => {
+        // The overlay still works with the detected language.
+      });
+    return () => {
+      active = false;
+    };
+  }, [i18n]);
 
   // Listen for `overlay:opened` (emitted by the Rust summon flow) to reset
   // state, refetch the vault list (the hidden window may have loaded while
@@ -103,8 +132,15 @@ export function OverlayApp() {
 
   const handleSelect = useCallback(
     async (item: CipherSummary, action: AutofillAction = 'password') => {
+      // One fill at a time: a second trigger while `bw get` is still running
+      // must be ignored, not queued — two concurrent fills would each hide
+      // the overlay, restore focus and type the password, so the target input
+      // receives the secret twice in a row (wrong password / duplicated text).
+      if (injectionInFlight.current) return;
+      injectionInFlight.current = true;
       dispatch({ type: 'SELECT' });
       dispatch({ type: 'INJECT_START' });
+      let injected = false;
       try {
         // The Rust side hides the overlay just before injecting (so the
         // foreground returns to the target input), resolves the action's
@@ -112,19 +148,48 @@ export function OverlayApp() {
         // lets the progress bar render and any error toast stay on screen —
         // the backend owns the hide/inject ordering.
         await autofillInject(item.id, action);
+        injected = true;
       } catch (e) {
         handleError(e);
-      } finally {
-        await overlayHide();
-        dispatch({ type: 'INJECT_DONE' });
-        dispatch({ type: 'HIDE' });
+      }
+      if (injected) {
+        try {
+          await overlayHide();
+        } finally {
+          injectionInFlight.current = false;
+          dispatch({ type: 'INJECT_DONE' });
+          dispatch({ type: 'HIDE' });
+        }
+      } else {
+        // A failed fill (e.g. UIPI-blocked elevated target) leaves the
+        // overlay on screen so the error toast with its remediation
+        // suggestion stays readable and the user can retry or press Esc.
+        injectionInFlight.current = false;
+        dispatch({ type: 'INJECT_FAILED' });
       }
     },
     [dispatch, handleError]
   );
 
+  const handleEscape = useCallback(() => {
+    // Keep the overlay (and the in-flight progress) alive until the fill
+    // finishes so the user cannot start interacting with the target while the
+    // secret is still queued for injection.
+    if (injectionInFlight.current) return;
+    void overlayHide();
+  }, []);
+
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // Keys belonging to an IME composition (e.g. Enter committing a
+      // Chinese candidate) must not trigger a fill or close the overlay.
+      if (e.isComposing || e.key === 'Process') return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleEscape();
+        return;
+      }
+      if (injectionInFlight.current) return;
       // Guard against an empty list (vault still loading, nothing matches the
       // query, or genuinely empty): the selection would point at a cipher
       // that is not on screen.
@@ -138,12 +203,13 @@ export function OverlayApp() {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         // Resolve against the *filtered* order — the same list the user sees
-        // and navigates with ↑↓.
-        const item = itemAtSelection(items, query, selected);
-        if (item) handleSelect(item, actionFor(item, e));
+        // and navigates with ↑↓. The empty-list guard above keeps this in
+        // bounds, so Enter always targets a cipher that is on screen.
+        const item = filtered[clampSelection(selected, filtered.length)];
+        void handleSelect(item, actionFor(item, e));
       }
     },
-    [filtered.length, items, query, selected, handleSelect, actionFor]
+    [filtered, handleEscape, selected, handleSelect, actionFor]
   );
 
   useEffect(() => {
@@ -158,24 +224,32 @@ export function OverlayApp() {
   // overlay window.
   return (
     <ErrorBoundary>
-      <Toaster position="top-center" />
-      <div className="flex h-screen flex-col bg-[var(--color-card)] text-[var(--color-card-foreground)]">
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          onEscape={overlayHide}
-          focusSignal={focusSignal}
-        />
-        <ItemList
-          items={items}
-          query={query}
-          selectedIndex={selected}
-          onSelect={handleSelect}
-          loading={isLoading || (isFetching && items.length === 0)}
-        />
-        <OverlayStatus state="unlocked" hotkeyHint={t('vault:navigation')} />
-        {machineState === 'injecting' && <FillingProgress done={false} />}
-        <span className="sr-only">{String(t('common:app.name'))}</span>
+      <Toaster position="top-center" theme={resolvedTheme} richColors />
+      <div className="flex h-screen w-screen overflow-hidden bg-transparent p-2">
+        <div className="border-border bg-card text-card-foreground shadow-overlay animate-scale-in relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border">
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            onEscape={handleEscape}
+            focusSignal={focusSignal}
+          />
+          <ItemList
+            items={items}
+            query={query}
+            selectedIndex={selected}
+            onSelect={handleSelect}
+            loading={isLoading || (isFetching && items.length === 0)}
+            error={Boolean(error)}
+            onRetry={() => void refetch()}
+          />
+          <OverlayStatus
+            total={items.length}
+            shown={filtered.length}
+            filtering={query.trim().length > 0}
+          />
+          {machineState === 'injecting' && <FillingProgress />}
+          <span className="sr-only">{String(t('common:app.name'))}</span>
+        </div>
       </div>
     </ErrorBoundary>
   );

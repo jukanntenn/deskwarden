@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+
+import { Kbd } from '../components/ui/kbd';
 
 interface SearchBoxProps {
   value: string;
@@ -14,7 +16,7 @@ interface SearchBoxProps {
   focusSignal?: number;
 }
 
-/** Auto-focused search input. */
+/** Auto-focused search input with a clear button / Esc hint. */
 export function SearchBox({ value, onChange, onEscape, focusSignal }: SearchBoxProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
@@ -31,23 +33,45 @@ export function SearchBox({ value, onChange, onEscape, focusSignal }: SearchBoxP
     ref.current?.focus();
   }, [focusSignal]);
 
+  const clear = () => {
+    onChange('');
+    ref.current?.focus();
+  };
+
   return (
-    <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2">
-      <Search className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" />
+    <div className="border-border flex h-12 shrink-0 items-center gap-2.5 border-b px-3.5">
+      <Search className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden />
       <input
         ref={ref}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          // Escape during an IME composition belongs to the IME (it cancels
+          // the candidate), not to the overlay.
+          if (e.nativeEvent.isComposing || e.key === 'Process') return;
           if (e.key === 'Escape') {
             e.preventDefault();
+            e.stopPropagation();
             onEscape();
           }
         }}
         placeholder={t('vault:search.placeholder')}
-        className="w-full bg-transparent text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-none"
+        aria-label={t('vault:search.placeholder')}
+        className="text-foreground placeholder:text-muted-foreground/80 min-w-0 flex-1 bg-transparent text-sm focus-visible:outline-none"
       />
+      {value ? (
+        <button
+          type="button"
+          onClick={clear}
+          aria-label={t('vault:search.clear')}
+          className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : (
+        <Kbd>Esc</Kbd>
+      )}
     </div>
   );
 }

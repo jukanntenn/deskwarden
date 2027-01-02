@@ -14,6 +14,7 @@
 pub mod injector;
 pub mod sequence;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::time::sleep;
@@ -26,6 +27,73 @@ use crate::vault::cli;
 
 pub use sequence::AutofillAction;
 
+/// Process-wide single-flight latch for autofill. There is only one
+/// `saved_hwnd` target and one foreground keyboard queue, so two overlapping
+/// fills cannot be honoured independently: each would resolve a secret, hide
+/// the overlay, restore focus and type, making the target receive the secret
+/// twice (e.g. `pw` + `pw` in a password prompt → wrong password). Duplicate
+/// triggers (double-click, click + Enter, key repeat while the slow `bw get`
+/// is running) are ignored instead of queued.
+static INJECT_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct InFlightGuard;
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        INJECT_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
+
+/// Refuse targets that `SendInput` cannot reach *before* touching the
+/// overlay or spawning `bw`: Windows UIPI blocks input injection from a lower
+/// integrity process into a higher one (e.g. an elevated Windows Terminal),
+/// and — unlike `SendInput`'s return value — the integrity check reliably
+/// detects it. `SendInput` docs: when blocked by UIPI, neither the return
+/// value nor `GetLastError` indicates the failure, so without this preflight
+/// the fill would log success while typing nothing into the target.
+#[cfg(windows)]
+fn preflight_target(target: windows::Win32::Foundation::HWND) -> AppResult<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, IsWindow};
+
+    // SAFETY: read-only handle query.
+    if !unsafe { IsWindow(Some(target)) }.as_bool() {
+        tracing::warn!(
+            target = target.0 as usize,
+            "saved target window no longer exists; cannot inject"
+        );
+        return Err(AppError::AutofillInjectionBlocked);
+    }
+    let mut pid = 0u32;
+    // SAFETY: plain out-pointer query.
+    unsafe {
+        GetWindowThreadProcessId(target, Some(&mut pid));
+    }
+    let Some(target_rid) = crate::win::integrity::process_rid(pid) else {
+        // Could not read the target token (protected process, exited, ...):
+        // let SendInput decide rather than blocking a fill that may work.
+        tracing::debug!(
+            target_pid = pid,
+            "target integrity unavailable; skipping UIPI preflight"
+        );
+        return Ok(());
+    };
+    let self_rid =
+        crate::win::integrity::current_rid().unwrap_or(crate::win::integrity::MEDIUM_RID);
+    if crate::win::integrity::input_blocked(target_rid, self_rid) {
+        tracing::warn!(
+            target = target.0 as usize,
+            target_pid = pid,
+            target_rid,
+            target_level = crate::win::integrity::level_name(target_rid),
+            self_rid,
+            self_level = crate::win::integrity::level_name(self_rid),
+            "target runs at higher integrity; UIPI would silently drop SendInput"
+        );
+        return Err(AppError::AutofillInjectionBlocked);
+    }
+    Ok(())
+}
+
 /// Restore focus to the window captured at summon time before injecting —
 /// the foreground window then is the window whose input field the user is
 /// filling.
@@ -37,52 +105,83 @@ pub use sequence::AutofillAction;
 /// the void. We borrow the foreground allowance via `AttachThreadInput`
 /// (linking our thread's input queue to the target's), the standard workaround
 /// used by KeePassXC and Bitwarden's `windows_focus.rs`. After the call we
-/// *verify* the foreground actually switched; if it did not (typically a UIPI
-/// boundary — target running elevated), we surface a detectable error rather
-/// than letting the password type into nothing.
+/// *verify* the foreground actually switched and stayed switched; if it did
+/// not (typically a UIPI boundary or a window that vanished), we surface a
+/// detectable error rather than letting the password type into nothing.
 async fn restore_focus() -> AppResult<()> {
     #[cfg(windows)]
     {
         let Some(target) = saved_hwnd::take_target() else {
             return Ok(());
         };
-
-        // Synchronously request the foreground switch (all HWND-touching Win32
-        // calls happen here, so no non-Send HWND crosses the `.await` below).
-        match request_foreground(target) {
-            // Fast path: target was already foreground, nothing to wait for.
-            ForegroundState::AlreadyForeground => return Ok(()),
-            // Switch requested — give the window manager a beat to settle,
-            // then verify. The verification needs only the handle value, not
-            // the HWND itself, so it stays Send-safe across the await.
-            ForegroundState::Requested(target_raw) => {
-                sleep(Duration::from_millis(50)).await;
-                if current_foreground_raw() != target_raw {
-                    tracing::warn!(
-                        target = target_raw,
-                        foreground = current_foreground_raw(),
-                        "foreground switch failed; cannot inject safely"
-                    );
-                    return Err(AppError::AutofillInjectionBlocked);
-                }
-            }
-            // No thread id for the HWND (window vanished) — fail loudly.
-            ForegroundState::Failed => return Err(AppError::AutofillInjectionBlocked),
-        }
+        restore_focus_to(target.0 as usize).await?;
     }
     Ok(())
 }
 
-/// Outcome of a foreground switch request.
+/// Drive the foreground hand-off to target `target_raw` and confirm it
+/// settled. Only the handle value crosses `.await` (HWND itself is not
+/// `Send`); every Win32 call that needs the typed handle happens inside the
+/// synchronous closures below.
 #[cfg(windows)]
-enum ForegroundState {
-    /// Target already had the foreground — nothing to do.
-    AlreadyForeground,
-    /// Switch was requested; caller should wait then verify. Holds the raw
-    /// handle value (Send-safe) for post-await verification.
-    Requested(usize),
-    /// Could not even attempt the switch (e.g. HWND no longer valid).
-    Failed,
+async fn restore_focus_to(target_raw: usize) -> AppResult<()> {
+    let started = std::time::Instant::now();
+    let mut attempts = 0u32;
+
+    // Ask for the foreground until the window manager honours it. Hiding the
+    // overlay usually restores the previous foreground by itself; when that
+    // does not happen (or another window of our process grabbed it), each
+    // iteration re-attaches and re-requests. `GetForegroundWindow()` is
+    // re-read every round instead of trusting `SetForegroundWindow`'s BOOL,
+    // which returns FALSE even when the switch is merely asynchronous.
+    loop {
+        if current_foreground_raw() == target_raw {
+            break;
+        }
+        attempts += 1;
+        request_foreground(target_raw);
+        sleep(Duration::from_millis(25)).await;
+        if started.elapsed() > Duration::from_millis(500) {
+            break;
+        }
+    }
+
+    let reached = current_foreground_raw();
+    if reached != target_raw {
+        tracing::warn!(
+            target = target_raw,
+            foreground = reached,
+            attempts,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "foreground switch failed; cannot inject safely"
+        );
+        return Err(AppError::AutofillInjectionBlocked);
+    }
+
+    // Let the activation propagate before typing. Modern frameworks (WinUI /
+    // XAML, as used by Windows Terminal) restore the inner keyboard focus
+    // asynchronously after WM_ACTIVATE; typing immediately after the
+    // top-level handle became foreground can land before the focused control
+    // is ready and be dropped. Also re-check the foreground stayed on target.
+    sleep(Duration::from_millis(60)).await;
+    let settled = current_foreground_raw();
+    if settled != target_raw {
+        tracing::warn!(
+            target = target_raw,
+            foreground = settled,
+            attempts,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "foreground changed while settling; cannot inject safely"
+        );
+        return Err(AppError::AutofillInjectionBlocked);
+    }
+    tracing::info!(
+        target = target_raw,
+        attempts,
+        waited_ms = started.elapsed().as_millis() as u64,
+        "foreground restored for injection"
+    );
+    Ok(())
 }
 
 /// Borrow the target thread's foreground allowance via `AttachThreadInput` and
@@ -91,32 +190,45 @@ enum ForegroundState {
 /// (the "foreground lock"); the overlay stealing focus on summon voids that
 /// allowance, so a bare `SetForegroundWindow` silently no-ops and `SendInput`
 /// then types into the void. `AttachThreadInput` (linking our input queue to
-/// the target's) is the standard workaround, used by KeePassXC and Bitwarden's
-/// `windows_focus.rs`.
+/// the target's) is the standard workaround, used by KeePassXC and
+/// Bitwarden's `windows_focus.rs`.
+///
+/// This function only requests the switch; the caller verifies the actual
+/// foreground via `GetForegroundWindow` and retries — `SetForegroundWindow`
+/// returns FALSE even when the activation is granted asynchronously.
 #[cfg(windows)]
-fn request_foreground(target: windows::Win32::Foundation::HWND) -> ForegroundState {
+fn request_foreground(target_raw: usize) {
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+        SwitchToThisWindow,
     };
 
+    let target = HWND(target_raw as *mut core::ffi::c_void);
     // SAFETY: HWND came from our own earlier GetForegroundWindow; thread ids
     // from GetWindowThreadProcessId on that HWND; AttachThreadInput is paired.
     unsafe {
-        if GetForegroundWindow() == target {
-            return ForegroundState::AlreadyForeground;
-        }
         let cur_tid = GetCurrentThreadId();
-        let target_tid = GetWindowThreadProcessId(target, None);
-        if target_tid == 0 {
-            return ForegroundState::Failed;
+        let fg = GetForegroundWindow();
+        let fg_tid = GetWindowThreadProcessId(fg, None);
+        let borrowed = fg_tid != 0 && fg_tid != cur_tid;
+        let mut attached = false;
+        if borrowed {
+            attached = AttachThreadInput(cur_tid, fg_tid, true).as_bool();
         }
-        let _ = AttachThreadInput(cur_tid, target_tid, true);
-        let _ = SetForegroundWindow(target);
+        let ok = SetForegroundWindow(target);
+        if !ok.as_bool() {
+            // The foreground lock does not always yield to AttachThreadInput
+            // (e.g. the previous foreground was an immersive/low-integrity
+            // window); ask the shell to switch as a last resort.
+            SwitchToThisWindow(target, true);
+        }
         let _ = BringWindowToTop(target);
-        let _ = AttachThreadInput(cur_tid, target_tid, false);
+        if borrowed && attached {
+            let _ = AttachThreadInput(cur_tid, fg_tid, false);
+        }
     }
-    ForegroundState::Requested(target.0 as usize)
 }
 
 /// Read-only: current foreground window handle value.
@@ -127,11 +239,6 @@ fn current_foreground_raw() -> usize {
     unsafe { GetForegroundWindow().0 as usize }
 }
 
-#[cfg(not(windows))]
-fn current_foreground_raw() -> usize {
-    0
-}
-
 /// Drive the full fill. Resolves fields, restores focus, injects, wipes the
 /// password.
 pub async fn inject_action(
@@ -140,6 +247,15 @@ pub async fn inject_action(
     item_id: &str,
     action: AutofillAction,
 ) -> AppResult<()> {
+    if INJECT_IN_FLIGHT
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        tracing::warn!("autofill already in flight; ignoring duplicate trigger");
+        return Ok(());
+    }
+    let _in_flight = InFlightGuard;
+
     let start = std::time::Instant::now();
     crate::telemetry::metrics::incr_autofill_total();
     let outcome = inject_action_inner(app, bw, item_id, action).await;
@@ -148,12 +264,22 @@ pub async fn inject_action(
     // Log the outcome (never the secret itself): without this the success
     // path was silent, which made "did the fill land?" undiagnosable.
     match &outcome {
-        Ok(()) => tracing::info!(action = ?action, duration_ms, "autofill injected"),
+        Ok(()) => tracing::info!(
+            event = "autofill.finish",
+            action = ?action,
+            item_id = %item_id,
+            duration_ms,
+            outcome = "ok",
+            "autofill injected"
+        ),
         Err(e) => {
             tracing::warn!(
-                error = %e.error_code(),
+                event = "autofill.finish",
+                error_code = e.error_code(),
                 action = ?action,
+                item_id = %item_id,
                 duration_ms,
+                outcome = "error",
                 "autofill failed"
             );
             crate::telemetry::metrics::incr_autofill_failed();
@@ -172,6 +298,17 @@ async fn inject_action_inner(
 ) -> AppResult<()> {
     let (want_user, want_pass) = action.includes();
 
+    // Preflight the saved target before spending seconds in `bw` or
+    // surrendering the overlay: an elevated target (UIPI) cannot receive
+    // synthetic input at all, and finding out only after hiding the overlay
+    // left the user with no visible error and no password. Failing here keeps
+    // the overlay on screen so the localized error + "run as administrator"
+    // suggestion is readable.
+    #[cfg(windows)]
+    if let Some(target) = saved_hwnd::peek_target() {
+        preflight_target(target)?;
+    }
+
     // Two very different costs hide behind one end-to-end number: resolving
     // the secret (spawning `bw get ...`, dominated by the CLI's own cold
     // start) and typing it (Win32 SendInput). Measuring them separately
@@ -183,7 +320,12 @@ async fn inject_action_inner(
             Ok(u) => Some(u),
             Err(AppError::AutofillNoUsername { .. }) => None,
             Err(e) => {
-                tracing::warn!(error = %e.error_code(), "get_username failed");
+                tracing::warn!(
+                    event = "autofill.resolve_username",
+                    error_code = e.error_code(),
+                    item_id = %item_id,
+                    "get_username failed"
+                );
                 return Err(e);
             }
         }
@@ -196,7 +338,12 @@ async fn inject_action_inner(
             Ok(p) => Some(p),
             Err(AppError::AutofillNoPassword { .. }) => None,
             Err(e) => {
-                tracing::warn!(error = %e.error_code(), "get_password failed");
+                tracing::warn!(
+                    event = "autofill.resolve_password",
+                    error_code = e.error_code(),
+                    item_id = %item_id,
+                    "get_password failed"
+                );
                 return Err(e);
             }
         }
@@ -205,7 +352,16 @@ async fn inject_action_inner(
     };
 
     let fetch_ms = fetch_started.elapsed().as_millis() as u64;
-    tracing::info!(duration_ms = fetch_ms, action = ?action, "bw secret resolved");
+    // Only the *presence* of each field is logged -- never its value.
+    tracing::info!(
+        event = "autofill.resolve",
+        duration_ms = fetch_ms,
+        action = ?action,
+        item_id = %item_id,
+        has_username = username.is_some(),
+        has_pw = password.is_some(),
+        "bw secret resolved"
+    );
 
     // Build the keystroke string. The `\t` between username and password is
     // handled by the injector as a real Tab.
@@ -250,11 +406,28 @@ async fn inject_action_inner(
     restore_focus().await?;
 
     let inject_started = std::time::Instant::now();
+    // The keystroke count, not the keystrokes: a length is enough to tell
+    // "nothing was typed" from "a short value was typed", and a length
+    // cannot leak the secret.
+    let keystrokes = sequence.chars().count();
     let result = injector::type_text(&sequence);
     let inject_ms = inject_started.elapsed().as_millis() as u64;
-    tracing::info!(duration_ms = inject_ms, action = ?action, "secret typed");
+    tracing::info!(
+        event = "autofill.inject",
+        duration_ms = inject_ms,
+        action = ?action,
+        item_id = %item_id,
+        keystrokes,
+        "secret typed"
+    );
     if let Err(ref e) = result {
-        tracing::warn!(error = %e.error_code(), "SendInput injection failed");
+        tracing::warn!(
+            event = "autofill.inject",
+            error_code = e.error_code(),
+            action = ?action,
+            item_id = %item_id,
+            "SendInput injection failed"
+        );
     }
     // Wipe the local sequence buffer (may contain the password).
     zeroize::Zeroize::zeroize(&mut sequence);
@@ -310,8 +483,23 @@ pub mod saved_hwnd {
         guard.take().map(|s| s.0)
     }
 
+    /// Inspect the injection target without consuming it (used by the
+    /// injection preflight, which must leave the target in place for the
+    /// real focus restore afterwards).
+    #[cfg(windows)]
+    pub fn peek_target() -> Option<HWND> {
+        let cell = SAVED.get_or_init(|| Mutex::new(None));
+        let guard = cell.lock().ok()?;
+        guard.as_ref().map(|s| s.0)
+    }
+
     #[cfg(not(windows))]
     pub fn take_target() -> Option<()> {
+        None
+    }
+
+    #[cfg(not(windows))]
+    pub fn peek_target() -> Option<()> {
         None
     }
 }

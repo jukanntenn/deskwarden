@@ -48,6 +48,30 @@ pub enum AppError {
     VaultTwoFactorMethodUnavailable { method: u8 },
     #[error("Authentication failed")]
     VaultAuthFailed,
+    /// The CLI profile has no server configured, so `bw login` silently
+    /// targeted Bitwarden cloud and the cloud rejected the credentials. The
+    /// account may live on a self-hosted server or the EU region — the UI
+    /// guides the user to pick the right server and retries.
+    #[error("No vault server configured")]
+    VaultServerUnconfigured { url: String },
+    /// The CLI could not reach the configured server. `reason` is a coarse,
+    /// sanitized category (`refused` | `timeout` | `dns` | `reset` |
+    /// `unreachable` | `aborted` | `network`) — never the raw CLI text.
+    #[error("Vault server unreachable")]
+    VaultServerUnreachable { url: String, reason: String },
+    /// The server presented a certificate the CLI does not trust (self-signed
+    /// or private CA — the usual self-hosted Vaultwarden setup).
+    #[error("Vault server certificate rejected")]
+    VaultServerTlsRejected { url: String },
+    /// A two-step code was rejected and the server's own clock differs from
+    /// this machine's by more than the TOTP window, so no valid code could
+    /// ever be accepted until the clock is fixed.
+    #[error("Clock skew detected")]
+    VaultClockSkew { skew_seconds: i64 },
+    /// `bw config server` refused to switch servers while an account is still
+    /// logged in ("Logout required before server config update.").
+    #[error("Server change requires logout")]
+    VaultServerChangeNeedsLogout,
 
     // --- Vault: data ---
     #[error("Bitwarden CLI not found")]
@@ -74,6 +98,9 @@ pub enum AppError {
     // --- Config ---
     #[error("Invalid hotkey")]
     ConfigInvalidHotkey { hotkey: String },
+    /// A user-entered server URL that is not a plain http(s) origin.
+    #[error("Invalid server URL")]
+    ConfigInvalidServerUrl { url: String },
     #[error("Config save failed")]
     ConfigSaveFailed,
     #[error("Config migration failed")]
@@ -100,6 +127,11 @@ impl AppError {
                 "VAULT_TWO_FACTOR_METHOD_UNAVAILABLE"
             }
             AppError::VaultAuthFailed => "VAULT_AUTH_FAILED",
+            AppError::VaultServerUnconfigured { .. } => "VAULT_SERVER_UNCONFIGURED",
+            AppError::VaultServerUnreachable { .. } => "VAULT_SERVER_UNREACHABLE",
+            AppError::VaultServerTlsRejected { .. } => "VAULT_SERVER_TLS_REJECTED",
+            AppError::VaultClockSkew { .. } => "VAULT_CLOCK_SKEW",
+            AppError::VaultServerChangeNeedsLogout => "VAULT_SERVER_CHANGE_NEEDS_LOGOUT",
             AppError::VaultCliNotFound { .. } => "VAULT_CLI_NOT_FOUND",
             AppError::VaultCliError => "VAULT_CLI_ERROR",
             AppError::VaultSyncFailed => "VAULT_SYNC_FAILED",
@@ -110,6 +142,7 @@ impl AppError {
             AppError::AutofillNoPassword { .. } => "AUTOFILL_NO_PASSWORD",
             AppError::AutofillTargetFocusLost => "AUTOFILL_TARGET_FOCUS_LOST",
             AppError::ConfigInvalidHotkey { .. } => "CONFIG_INVALID_HOTKEY",
+            AppError::ConfigInvalidServerUrl { .. } => "CONFIG_INVALID_SERVER_URL",
             AppError::ConfigSaveFailed => "CONFIG_SAVE_FAILED",
             AppError::ConfigMigrationFailed { .. } => "CONFIG_MIGRATION_FAILED",
             AppError::Io { .. } => "IO_ERROR",
@@ -130,6 +163,19 @@ impl AppError {
             AppError::VaultCliNotFound { searched_paths } => serde_json::json!({
                 "searchedPaths": searched_paths,
             }),
+            AppError::VaultServerUnreachable { url, reason } => serde_json::json!({
+                "url": url,
+                "reason": reason,
+            }),
+            AppError::VaultServerUnconfigured { url } => serde_json::json!({
+                "url": url,
+            }),
+            AppError::VaultServerTlsRejected { url } => serde_json::json!({
+                "url": url,
+            }),
+            AppError::VaultClockSkew { skew_seconds } => serde_json::json!({
+                "skewSeconds": skew_seconds,
+            }),
             AppError::VaultItemNotFound { item_id }
             | AppError::AutofillNoUsername { item_id }
             | AppError::AutofillNoPassword { item_id } => serde_json::json!({
@@ -137,6 +183,9 @@ impl AppError {
             }),
             AppError::ConfigInvalidHotkey { hotkey } => serde_json::json!({
                 "hotkey": hotkey,
+            }),
+            AppError::ConfigInvalidServerUrl { url } => serde_json::json!({
+                "url": url,
             }),
             AppError::ConfigMigrationFailed { version } => serde_json::json!({
                 "version": version,
@@ -156,6 +205,11 @@ impl AppError {
             AppError::VaultTwoFactorInvalid => Some("retry_totp"),
             AppError::VaultTwoFactorMethodUnavailable { .. } => Some("choose_two_factor_method"),
             AppError::VaultAuthFailed => Some("check_credentials"),
+            AppError::VaultServerUnconfigured { .. } => Some("set_server_url"),
+            AppError::VaultServerUnreachable { .. } => Some("check_server"),
+            AppError::VaultServerTlsRejected { .. } => Some("trust_server_cert"),
+            AppError::VaultClockSkew { .. } => Some("sync_clock"),
+            AppError::VaultServerChangeNeedsLogout => Some("logout_first"),
             AppError::VaultCliNotFound { .. } => Some("install_cli"),
             AppError::VaultCliError => Some("check_bw_status"),
             AppError::VaultSyncFailed | AppError::VaultListFailed => Some("retry_later"),
@@ -165,6 +219,7 @@ impl AppError {
             AppError::AutofillNoUsername { .. } | AppError::AutofillNoPassword { .. } => None,
             AppError::AutofillTargetFocusLost => Some("retry"),
             AppError::ConfigInvalidHotkey { .. } => None,
+            AppError::ConfigInvalidServerUrl { .. } => Some("check_server_url"),
             AppError::ConfigSaveFailed => None,
             AppError::ConfigMigrationFailed { .. } => None,
             AppError::Io { .. } => None,
@@ -265,6 +320,18 @@ mod tests {
             AppError::VaultTwoFactorInvalid,
             AppError::VaultTwoFactorMethodUnavailable { method: 1 },
             AppError::VaultAuthFailed,
+            AppError::VaultServerUnconfigured {
+                url: "https://vault.bitwarden.com".into(),
+            },
+            AppError::VaultServerUnreachable {
+                url: "https://vault.example.com".into(),
+                reason: "timeout".into(),
+            },
+            AppError::VaultServerTlsRejected {
+                url: "https://vault.example.com".into(),
+            },
+            AppError::VaultClockSkew { skew_seconds: -95 },
+            AppError::VaultServerChangeNeedsLogout,
             AppError::VaultCliNotFound {
                 searched_paths: vec![],
             },
@@ -283,6 +350,7 @@ mod tests {
             },
             AppError::AutofillTargetFocusLost,
             AppError::ConfigInvalidHotkey { hotkey: "x".into() },
+            AppError::ConfigInvalidServerUrl { url: "x".into() },
             AppError::ConfigSaveFailed,
             AppError::ConfigMigrationFailed { version: 0 },
             AppError::Io { path: "x".into() },
@@ -303,6 +371,19 @@ mod tests {
         assert_eq!(json["message"], "Vault is locked");
         assert!(json.get("context").is_some());
         assert_eq!(json["suggestion"], "go_unlock");
+    }
+
+    #[test]
+    fn unconfigured_server_carries_cloud_url_and_set_server_hint() {
+        let err = AppError::VaultServerUnconfigured {
+            url: "https://vault.bitwarden.com".into(),
+        };
+        assert_eq!(err.error_code(), "VAULT_SERVER_UNCONFIGURED");
+        assert_eq!(err.suggestion(), Some("set_server_url"));
+        let json = serde_json::to_value(&err).unwrap();
+        assert_eq!(json["code"], "VAULT_SERVER_UNCONFIGURED");
+        assert_eq!(json["context"]["url"], "https://vault.bitwarden.com");
+        assert_eq!(json["suggestion"], "set_server_url");
     }
 
     #[test]

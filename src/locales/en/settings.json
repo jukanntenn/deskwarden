@@ -1,7 +1,14 @@
 {
   "title": "Settings",
+  "subtitle": "Manage your vault session and how Deskwarden fills your passwords.",
+  "sections": {
+    "vault": "Vault",
+    "vaultDescription": "Your Bitwarden session in Deskwarden.",
+    "autofill": "Autofill & security",
+    "autofillDescription": "Choose how the quick-fill overlay behaves."
+  },
   "theme": {
-    "label": "Theme",
+    "label": "Color theme",
     "light": "Light",
     "dark": "Dark",
     "system": "System"
@@ -11,8 +18,23 @@
     "en": "English",
     "zh": "中文"
   },
+  "account": {
+    "label": "Account"
+  },
+  "vault": {
+    "sync": "Sync now",
+    "syncing": "Syncing…",
+    "synced": "Vault synced.",
+    "lock": "Lock vault",
+    "locking": "Locking…",
+    "logout": "Sign out",
+    "loggingOut": "Signing out…"
+  },
   "hotkey": {
-    "label": "Overlay hotkey"
+    "label": "Overlay hotkey",
+    "placeholder": "Ctrl+Alt+\\",
+    "hint": "Press Enter or click away to save.",
+    "invalid": "That shortcut isn't valid. Use a combination like Ctrl+Alt+\\."
   },
   "autofillAction": {
     "label": "Default autofill action",
@@ -26,15 +48,34 @@
     "on_idle": "On idle",
     "never": "Never"
   },
-  "saved": "Settings saved.",
+  "saved": "Saved",
+  "saving": "Saving…",
   "saveFailed": "Failed to save settings.",
+  "aboutSection": "About & Updates",
+  "about": {
+    "title": "About Deskwarden",
+    "description": "A Bitwarden quick-fill overlay for Windows. Press Ctrl+Alt+\\ to summon the overlay near the cursor.",
+    "updateAvailable": "Update available",
+    "updateAvailableDesc": "Deskwarden {{version}} is available. You are on {{current}}.",
+    "techStack": "Built with",
+    "checkUpdate": "Check for updates",
+    "github": "GitHub"
+  },
   "update": {
+    "title": "Check for Updates",
     "available": "Update available",
     "availableDescription": "Deskwarden {{version}} is available. You are on {{current}}.",
     "install": "Download and install",
     "installing": "Installing…",
     "later": "Later",
     "uptodate": "Deskwarden is up to date.",
-    "relaunching": "Relaunching…"
+    "relaunching": "Relaunching…",
+    "installed": "Update installed successfully.",
+    "check": "Check for updates",
+    "checking": "Checking for updates…",
+    "checkFailed": "Failed to check for updates.",
+    "installFailed": "Failed to install update.",
+    "retry": "Retry",
+    "relaunchFailed": "Failed to relaunch."
   }
 }

@@ -12,7 +12,10 @@ import zhErrors from '../locales/zh/errors.json';
 import zhSettings from '../locales/zh/settings.json';
 
 export const NAMESPACES = ['common', 'vault', 'errors', 'settings'] as const;
-export const DEFAULT_LANGUAGE = 'en';
+export const SUPPORTED_LANGUAGES = ['en', 'zh'] as const;
+export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+export const DEFAULT_LANGUAGE: Language = 'en';
+export const LANGUAGE_STORAGE_KEY = 'deskwarden-lang';
 
 const resources = {
   en: { common: enCommon, vault: enVault, errors: enErrors, settings: enSettings },
@@ -20,6 +23,11 @@ const resources = {
 };
 
 let initialized = false;
+
+/** Narrow any detected / stored locale tag to a supported language. */
+export function normalizeLanguage(language: string | null | undefined): Language {
+  return language?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
 
 /** Initialize i18next. Safe to call multiple times (idempotent). */
 export async function initI18n(): Promise<typeof i18n> {
@@ -31,22 +39,28 @@ export async function initI18n(): Promise<typeof i18n> {
     .init({
       resources,
       fallbackLng: DEFAULT_LANGUAGE,
+      supportedLngs: [...SUPPORTED_LANGUAGES],
       ns: NAMESPACES,
       defaultNS: 'common',
       interpolation: { escapeValue: false },
       detection: {
         order: ['querystring', 'localStorage', 'navigator'],
-        lookupLocalStorage: 'deskwarden-lang',
+        lookupLocalStorage: LANGUAGE_STORAGE_KEY,
         lookupQuerystring: 'lang',
       },
     });
+  document.documentElement.lang = normalizeLanguage(i18n.language);
   return i18n;
 }
 
-/** Switch the active language and persist it. */
-export async function setLanguage(lang: 'en' | 'zh'): Promise<void> {
-  localStorage.setItem('deskwarden-lang', lang);
-  await i18n.changeLanguage(lang);
+/**
+ * Switch the active language, persist it for the next launch and keep the
+ * document `lang` attribute in sync for assistive technology.
+ */
+export async function setLanguage(language: Language): Promise<void> {
+  localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  document.documentElement.lang = language;
+  await i18n.changeLanguage(language);
 }
 
 export default i18n;

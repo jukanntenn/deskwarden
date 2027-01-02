@@ -2,7 +2,7 @@
 //!
 //! The account has the Authenticator provider enrolled, so `bw login`
 //! answers "Code is required." until a code is supplied. This asserts the
-//! structured mapping the frontend relies on (spec 03 `3.5, 08 `3.3):
+//! structured mapping the frontend relies on:
 //!
 //! * no code  → `AppError::VaultTwoFactorRequired` (the frontend renders the
 //!   provider picker and the code field)
@@ -12,12 +12,16 @@
 //! process-global: this test needs a profile of its own, and the main
 //! round-trip test must not inherit it.
 //!
+//! The authenticator code is computed from the account's base32 secret, so
+//! the run needs no fresh code typed in by hand:
+//!
 //! ```text
 //! set DESKWARDEN_E2E_2FA_EMAIL=<email>
 //! set DESKWARDEN_E2E_2FA_PASSWORD=<master password>
-//! set DESKWARDEN_E2E_TOTP_CODE=<a current authenticator code>
+//! set DESKWARDEN_E2E_TOTP_SECRET=<base32 secret>   (or DESKWARDEN_E2E_TOTP_CODE)
 //! cargo test --manifest-path src-tauri/Cargo.toml --test e2e_two_factor -- --ignored --nocapture
 //! ```
+//! `scripts/e2e.ps1 test` sets all of this from e2e/seed/accounts.json.
 
 mod common;
 
@@ -25,19 +29,48 @@ use deskwarden::error::AppError;
 use deskwarden::secrets::zero::Zeroizing;
 use deskwarden::vault::cli;
 
+/// A code for *now*, never minted in the tail of its 30 s period: the
+/// server validates against its own clock, and a code computed at second 28
+/// can be stale by the time the CLI's login round trip reaches it.
+fn fresh_code(secret: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let into_period = now % 30;
+    if into_period >= 20 {
+        let wait = 30 - into_period + 1;
+        println!("waiting {wait}s for the next TOTP period");
+        std::thread::sleep(std::time::Duration::from_secs(wait));
+    }
+    common::totp_code(secret)
+}
+
 #[tokio::test]
 #[ignore = "integration: requires a live Vaultwarden server and a 2FA account"]
 async fn live_two_factor_login() {
     let email = std::env::var("DESKWARDEN_E2E_2FA_EMAIL").ok();
     let password = std::env::var("DESKWARDEN_E2E_2FA_PASSWORD").ok();
-    let code = std::env::var("DESKWARDEN_E2E_TOTP_CODE").ok();
-    let (email, password, code) = match (email, password, code) {
-        (Some(e), Some(p), Some(c)) => (e, p, c),
+    // The code is computed from the secret right before it is used (see
+    // fresh_code); a hand-typed DESKWARDEN_E2E_TOTP_CODE still works.
+    let secret = match std::env::var("DESKWARDEN_E2E_TOTP_SECRET") {
+        Ok(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        _ => None,
+    };
+    let typed_code = std::env::var("DESKWARDEN_E2E_TOTP_CODE")
+        .ok()
+        .filter(|c| !c.trim().is_empty());
+    let (email, password) = match (email, password) {
+        (Some(e), Some(p)) if !e.is_empty() && !p.is_empty() => (e, p),
         _ => {
-            eprintln!("SKIP: DESKWARDEN_E2E_2FA_EMAIL / _PASSWORD / _TOTP_CODE are not set");
+            eprintln!("SKIP: DESKWARDEN_E2E_2FA_EMAIL / _PASSWORD are not set");
             return;
         }
     };
+    if secret.is_none() && typed_code.is_none() {
+        eprintln!("SKIP: DESKWARDEN_E2E_TOTP_SECRET / _TOTP_CODE are not set");
+        return;
+    }
 
     let bw = common::bw_path().expect("bw.exe");
 
@@ -69,6 +102,9 @@ async fn live_two_factor_login() {
 
     // 2. With the authenticator code the login must succeed and leave the
     //    app holding a session.
+    let code = typed_code
+        .clone()
+        .unwrap_or_else(|| fresh_code(secret.as_deref().expect("secret or typed code")));
     let started = std::time::Instant::now();
     let outcome = cli::login(&bw, &email, &pw, Some(0), Some(&code))
         .await

@@ -111,6 +111,38 @@ pub fn compute_popup_position(
     popup: PopupSize,
     padding: i32,
 ) -> (PopupPos, Direction) {
+    let placement = compute_popup_position_detailed(cursor, workarea, popup, padding);
+    (placement.pos, placement.direction)
+}
+
+/// What the placement algorithm decided, for diagnostics.
+///
+/// The flags answer the two questions a user asks when the popup lands in
+/// the wrong spot: was it flipped to the other side of the cursor, and was
+/// it shifted along an axis to stay inside the work area?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placement {
+    /// Final popup origin.
+    pub pos: PopupPos,
+    /// Side of the cursor the popup opened on.
+    pub direction: Direction,
+    /// The popup was flipped to the opposite side of the cursor.
+    pub flipped: bool,
+    /// The popup was shifted along the X axis to stay inside the work area.
+    pub shifted_x: bool,
+    /// The popup was shifted along the Y axis to stay inside the work area.
+    pub shifted_y: bool,
+}
+
+/// Compute the popup position and report the decisions taken.
+///
+/// Same geometry as [`compute_popup_position`], plus the placement flags.
+pub fn compute_popup_position_detailed(
+    cursor: PhysicalCursor,
+    workarea: WorkArea,
+    popup: PopupSize,
+    padding: i32,
+) -> Placement {
     // Preferred placement: bottom-start (top-left corner at the cursor).
     let down_x = cursor.x;
     let down_y = cursor.y;
@@ -141,6 +173,10 @@ pub fn compute_popup_position(
     // anchor — the popup's edge sits exactly at the cursor, matching
     // dropdown-menu UX. The `.max` guards keep degenerate cases (popup larger
     // than the work area) from producing inverted ranges.
+    let flipped = direction == Direction::Up;
+    let raw_x = x;
+    let raw_y = y;
+
     x = clamp(
         x,
         workarea.left + padding,
@@ -152,7 +188,13 @@ pub fn compute_popup_position(
         (workarea.bottom - popup.height).max(workarea.top),
     );
 
-    (PopupPos { x, y }, direction)
+    Placement {
+        pos: PopupPos { x, y },
+        direction,
+        flipped,
+        shifted_x: x != raw_x,
+        shifted_y: y != raw_y,
+    }
 }
 
 #[cfg(test)]
@@ -175,6 +217,35 @@ mod tests {
         height: 400,
     };
     const PAD: i32 = 12;
+
+    #[test]
+    fn placement_reports_the_decisions_it_takes() {
+        // Cursor near the bottom edge: the popup flips above the cursor and
+        // is not shifted on either axis.
+        let cursor = PhysicalCursor { x: 1920, y: 2060 };
+        let p = compute_popup_position_detailed(cursor, work4k(), POPUP, PAD);
+        assert!(p.flipped, "the popup should have flipped");
+        assert!(!p.shifted_x);
+        assert!(!p.shifted_y);
+        assert_eq!(p.direction, Direction::Up);
+
+        // Cursor near the right edge: the popup stays below the cursor and is
+        // shifted along X to stay inside the work area.
+        let cursor = PhysicalCursor { x: 3830, y: 1080 };
+        let p = compute_popup_position_detailed(cursor, work4k(), POPUP, PAD);
+        assert!(!p.flipped);
+        assert!(p.shifted_x, "the popup should have been shifted on X");
+        assert!(!p.shifted_y);
+    }
+
+    #[test]
+    fn detailed_placement_agrees_with_the_plain_helper() {
+        let cursor = PhysicalCursor { x: 1920, y: 1080 };
+        let (pos, dir) = compute_popup_position(cursor, work4k(), POPUP, PAD);
+        let p = compute_popup_position_detailed(cursor, work4k(), POPUP, PAD);
+        assert_eq!(pos, p.pos);
+        assert_eq!(dir, p.direction);
+    }
 
     #[test]
     fn cursor_center_opens_down() {

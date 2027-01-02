@@ -17,9 +17,14 @@
 | Autofill action | 一次填充动作：`username`、`password`、`username_then_password` |
 | Sequence | 要键入的字符串；`username_then_password` 以 `\t` 分隔，注入器转为 Tab 键 |
 | Injection | 通过 Win32 `SendInput` 把序列作为键盘事件发往当前前台窗口 |
-| Saved target | 召唤时记录的前台窗口句柄，填充前用于恢复焦点 |
+| Saved target | 召唤时记录的前台窗口句柄，填充前用于恢复焦点并做完整性预检 |
+| Environment diagnosis | `vault_diagnose` 生成的报告：CLI 路径/版本/安装渠道、可用安装工具、服务器可达性/TLS 信任/时钟偏移 |
+| Server probe | `vault_probe_server` 对候选 URL 的 `/api/config` 做的无凭据探测，不保存服务器 |
+| Server profile | Bitwarden CLI 的本地配置（`bw config server` 写入），保存当前服务器地址 |
+| Private CA bundle | `[vault] ca_cert_path` 或 `DESKWARDEN_CA_CERT` 指定的 PEM，经 `NODE_EXTRA_CA_CERTS` 注入 `bw` 与诊断探测 |
 | Store | `tauri-plugin-store` 的 JSON 动态偏好文件 `deskwarden-settings.json` |
 | TOML 配置 | `deskwarden.toml` 静态配置，启动时加载，可 `config_reload` |
 | Refresher | 每 60 s 检查缓存、必要时同步并重新列条目的后台任务，进程内单实例 |
 | Stale-while-revalidate | 命中缓存立即返回（即使过期），过期时后台刷新 |
-| Redaction | 落盘 JSON 日志中把敏感字段值替换为 `[REDACTED]` 的格式化器 |
+| Operation (`op`) | `run_command` 为一次命令/快捷键操作分配的进程内单调 id，同一链路日志共享它 |
+| Redaction | 日志脱敏：`SENSITIVE` 字段名匹配的值写成 `[REDACTED]`，自由文本经 `sanitize_text` 掩码/截断 |

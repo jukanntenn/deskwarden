@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 
 import { cn } from '../../lib/utils';
 
 interface TooltipProps {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
 }
 
@@ -12,12 +13,14 @@ interface TooltipProps {
 export function TooltipLabel({ label, children, className }: TooltipProps) {
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger render={() => <>{children}</>} />
+      <Tooltip.Trigger render={<span tabIndex={0} className="inline-flex" />}>
+        {children}
+      </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner sideOffset={6}>
+        <Tooltip.Positioner sideOffset={6} className="z-50">
           <Tooltip.Popup
             className={cn(
-              'rounded bg-[var(--color-card)] px-2 py-1 text-xs text-[var(--color-card-foreground)] shadow',
+              'border-border bg-popover text-popover-foreground shadow-popover rounded-lg border px-2 py-1 text-xs',
               className
             )}
           >

@@ -1,5 +1,4 @@
 {
-  "title": "Deskwarden",
   "notLoggedIn": "Not logged in",
   "locked": "Vault is locked",
   "sessionInvalid": "Session expired — please unlock again",
@@ -7,48 +6,221 @@
   "twoFactorInvalid": "Invalid two-factor code",
   "twoFactorMethodUnavailable": "That verification method is not enabled for this account. Choose another one.",
   "authFailed": "Invalid email or password",
+  "serverUnconfigured": "No vault server is configured",
+  "serverUnconfiguredDetail": "The CLI tried Bitwarden cloud ({{url}}) because no server is set. If your vault is self-hosted or in the EU region, choose its server to continue.",
   "cliNotFound": "Bitwarden CLI (bw) was not found. Install it, restart Deskwarden, and try again.",
-  "cliNotFoundPaths": "Deskwarden looked in: {paths}",
+  "cliNotFoundPaths": "Deskwarden looked in: {{paths}}",
   "cliError": "Bitwarden CLI error. Check the bw status.",
+  "serverUnreachable": "Cannot reach the vault server",
+  "serverUnreachableDetail": "{{url}} — {{reason}}",
+  "serverTlsRejected": "The server's certificate is not trusted",
+  "serverTlsRejectedDetail": "{{url}} presented a certificate this computer does not trust (self-signed or private CA).",
+  "clockSkew": "Clock out of sync with the server",
+  "clockSkewDetail": "The server's clock is {{seconds}} s away from this computer's, so no authenticator code is accepted until it is synced.",
+  "serverChangeNeedsLogout": "Log out before switching servers",
+  "invalidServerUrl": "Enter a plain http(s) server address such as https://vault.example.com",
   "syncFailed": "Vault sync failed. Try again later.",
   "itemNotFound": "Item not found.",
   "listFailed": "Could not load vault items.",
-  "loading": "Loading vault items…",
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
   "login": {
-    "title": "Log in to Bitwarden",
+    "title": "Welcome back",
+    "subtitle": "Sign in with your Bitwarden account to connect your vault.",
     "email": "Email",
     "password": "Master password",
-    "submit": "Log in",
-    "twoFactor": "Two-factor code",
+    "emailPlaceholder": "you@example.com",
+    "passwordPlaceholder": "Enter your master password",
+    "submit": "Sign in",
+    "signingIn": "Signing in…",
+    "twoFactor": "Verification code",
     "twoFactorMethod": "Verification method",
+    "twoFactorHint": "Enter the code from your verification method to finish signing in.",
+    "codePlaceholder": "6-digit code",
     "twoFactorCodeSent": "A verification code has been requested. Check your email for it.",
     "sendCode": "Send code",
-    "submitWithCode": "Verify and log in",
+    "sendingCode": "Sending…",
+    "submitWithCode": "Verify and sign in",
     "providerAuthenticator": "Authenticator app",
     "providerEmail": "Email",
     "providerDuo": "Duo",
     "providerYubiKey": "YubiKey",
-    "providerUnknown": "Other"
+    "providerUnknown": "Other",
+    "changeAccount": "Change",
+    "sessionNote": "Your master password goes straight to the Bitwarden CLI and is never stored by Deskwarden."
   },
   "unlock": {
-    "title": "Unlock vault",
+    "title": "Unlock your vault",
+    "subtitle": "Enter your master password to decrypt and sync your items.",
+    "account": "Signed in as {{email}}",
     "password": "Master password",
-    "submit": "Unlock",
-    "preparing": "Unlocking and syncing the vault…"
+    "passwordPlaceholder": "Enter your master password",
+    "submit": "Unlock vault",
+    "unlocking": "Unlocking…",
+    "preparing": "Decrypting and syncing — this may take a few seconds.",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "validation": {
+    "emailRequired": "Enter your email address.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Enter your master password."
   },
   "search": {
-    "placeholder": "Search vault items…"
+    "placeholder": "Search your vault…",
+    "clear": "Clear search"
   },
   "emptyState": {
+    "noItems": "Your vault is empty",
+    "noItemsHint": "Add logins in Bitwarden, then sync to see them here.",
     "noResults": "No matching items",
-    "noItems": "Your vault is empty"
+    "noResultsHint": "Nothing matches “{{query}}”. Try a name, username, or website.",
+    "loadFailed": "Couldn't load your vault",
+    "loadFailedHint": "Check the Bitwarden CLI connection and try again.",
+    "retry": "Retry"
   },
-  "filling": "Filling…",
-  "navigation": "↑↓ select · Enter password · Ctrl+Enter user+pass · Esc close",
+  "types": {
+    "login": "Login",
+    "secureNote": "Secure note",
+    "card": "Card",
+    "identity": "Identity",
+    "sshKey": "SSH key",
+    "other": "Item",
+    "favorite": "Favorite"
+  },
+  "footer": {
+    "navigate": "Navigate",
+    "fill": "Fill",
+    "fillBoth": "User + pass",
+    "close": "Close",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "results": "{{shown}} of {{total}}"
+  },
+  "filling": "Filling password…",
+  "fillingHint": "Fetching your password from Bitwarden…",
   "autofill": {
     "noUsername": "This item has no username.",
     "noPassword": "This item has no password.",
     "injectionBlocked": "Injection blocked. Try running Deskwarden as administrator.",
     "targetFocusLost": "Target window lost focus. Click the target field and retry."
+  },
+  "server": {
+    "checking": "Checking vault server…",
+    "signingInTo": "Signing in to",
+    "change": "Change",
+    "close": "Close",
+    "kind": {
+      "cloud": "Bitwarden cloud",
+      "cloudEu": "Bitwarden cloud EU",
+      "selfHosted": "Self-hosted"
+    },
+    "chooseLabel": "Vault server",
+    "preset": {
+      "us": "Bitwarden US",
+      "eu": "Bitwarden EU",
+      "self": "Self-hosted"
+    },
+    "urlLabel": "Server address",
+    "placeholder": "https://vault.example.com",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveAndRetry": "Save & retry",
+    "cancel": "Cancel",
+    "saved": "Server set to {{host}}.",
+    "cloudNote": "Cloud presets use Bitwarden's hosted servers. Choose Self-hosted for Vaultwarden or a private server.",
+    "needsLogout": "Sign out of the current account before switching servers.",
+    "guidance": {
+      "title": "Bitwarden cloud rejected these credentials",
+      "body": "No server is set, so sign-in went to {{url}}. Pick your vault's server and Deskwarden retries with these credentials."
+    },
+    "probe": {
+      "checking": "Checking server…",
+      "ok": "Server reachable · {{ms}} ms",
+      "http": "Server answered HTTP {{status}} — check the address.",
+      "issue": {
+        "refused": "Cannot reach server: connection refused",
+        "timeout": "Cannot reach server: timed out",
+        "dns": "Cannot reach server: host not found",
+        "reset": "Cannot reach server: connection reset",
+        "tls": "Cannot reach server: certificate not trusted",
+        "unknown": "Cannot reach server: connection failed"
+      }
+    }
+  },
+  "diag": {
+    "title": "Environment check",
+    "retest": "Check again",
+    "checking": "Checking…",
+    "cli": {
+      "label": "Bitwarden CLI",
+      "ok": "bw {{version}} · installed via {{channel}}",
+      "okNoVersion": "installed via {{channel}}",
+      "missing": "not found — Deskwarden drives the official bw CLI and cannot work without it",
+      "nodeMissing": "This is the npm build of bw, but node.exe was not found. Install Node.js (LTS) or use another install method.",
+      "path": "Path: {{path}}",
+      "searched": "Deskwarden looked in: {{paths}}",
+      "moreOptions": "Searched locations and custom path",
+      "showGuide": "Install the CLI",
+      "hideGuide": "Hide install guide"
+    },
+    "server": {
+      "label": "Server",
+      "configured": "{{url}}",
+      "defaultCloud": "Not configured — the CLI defaults to Bitwarden cloud ({{url}}). Self-hosted server? Set its address below.",
+      "set": "Set server address",
+      "setHint": "Saved with `bw config server <url>` for the CLI profile Deskwarden uses.",
+      "placeholder": "https://vault.example.com",
+      "save": "Save",
+      "cancel": "Cancel",
+      "resetCloud": "Use Bitwarden cloud",
+      "saved": "Server address saved.",
+      "needsLogout": "The CLI refuses to switch servers while an account is still logged in. Log out first.",
+      "logout": "Log out",
+      "reachable": "reachable · {{ms}} ms",
+      "unreachable": "not reachable",
+      "probing": "probing…",
+      "notProbed": "not probed",
+      "tlsOk": "certificate trusted",
+      "tlsRejected": "certificate not trusted",
+      "clockOk": "clock in sync ({{seconds}} s)",
+      "clockSkew": "clock skew {{seconds}} s — authenticator codes will be rejected",
+      "issue": {
+        "refused": "connection refused — wrong port, or the service is not running",
+        "timeout": "timed out — the address is not reachable from this network (blocked, VPN, firewall)",
+        "dns": "host not found — check the address (typo, or a name that only resolves inside a VPN)",
+        "reset": "connection reset",
+        "tls": "certificate not trusted — self-signed or private CA",
+        "unknown": "connection failed"
+      },
+      "fix": {
+        "checkUrl": "Check the address and port. A local Vaultwarden is usually https://localhost:8443 or http://localhost:80; the official cloud is https://vault.bitwarden.com.",
+        "network": "The CLI connects directly and ignores the system proxy — make sure the address is reachable without one.",
+        "tls": "Trust the CA: put its PEM path in `[vault] ca_cert_path` of `%APPDATA%\\deskwarden\\deskwarden.toml` (or set the `DESKWARDEN_CA_CERT` environment variable), or install it under Windows “Trusted Root Certification Authorities”. Then restart Deskwarden.",
+        "clock": "Sync this computer’s clock (Settings → Time & language → Date & time → Sync now, or `w32tm /resync` in a terminal) and check the server’s clock as well.",
+        "caActive": "Extra CA bundle in use: {{path}}"
+      }
+    }
+  },
+  "install": {
+    "title": "Install the Bitwarden CLI",
+    "intro": "Deskwarden drives the official `bw` CLI instead of bundling it. Pick one method — the first one that works is enough, no admin rights needed.",
+    "recommended": "Recommended for this machine",
+    "npm": "npm (needs Node.js)",
+    "winget": "WinGet",
+    "wingetNote": "Run this in a normal (non-administrator) terminal: the package is user-scoped, and an elevated winget refuses it with “The requested operation is not permitted from an administrator context”. If winget keeps failing, use npm.",
+    "choco": "Chocolatey",
+    "scoop": "Scoop",
+    "official": "Official download",
+    "officialNote": "Download `bw-windows-*.zip` from the Bitwarden clients releases page, extract `bw.exe` to a folder on PATH — or point Deskwarden at it (see below).",
+    "nodeMissing": "Node.js is not installed. Install the LTS from nodejs.org, then run the npm command.",
+    "restart": "Restart Deskwarden afterwards (the CLI is detected at startup) and check again.",
+    "moreOptions": "Searched locations and custom path",
+    "retest": "I installed it — check again",
+    "override": "Installed somewhere unusual? Set `[vault] bw_path = \"C:\\\\path\\\\bw.exe\"` in `%APPDATA%\\deskwarden\\deskwarden.toml`, or set the `DESKWARDEN_BW_PATH` environment variable.",
+    "copy": "Copy",
+    "copied": "Copied"
   }
 }

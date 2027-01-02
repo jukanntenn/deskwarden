@@ -12,12 +12,17 @@
 - **Bitwarden CLI 后端**：每次保险库读取都通过 `bw.exe` 进行（无状态、短生命周期进程）。解密后的保险库数据从不跨 localhost socket 传输。
 - **Win32 `SendInput` 注入**：UTF-16、批量、`Tab` 序列实现 `用户名 ⭾ 密码`，与官方 Bitwarden 桌面端 autotype 引擎一致。
 - **安全模型对齐官方客户端**：DPAPI `CryptProtectMemory` 包裹内存中的会话密钥，主密码使用后 `zeroize`，密钥绝不进入 WebView。
-- **可配置全局热键与语言**（en + zh）。
+- **可配置热键、主题、语言**（en + zh）、自动填充动作。
 
 ## 前置条件
 
 - Windows 10/11
-- **已安装 Bitwarden CLI**（`bw --version` 可用）——通过 `winget install Bitwarden.CLI`、`choco install bitwarden-cli` 或 npm 全局包安装。
+- **已安装 Bitwarden CLI**（`bw --version` 可用）。任选一种方式，均无需管理员权限：
+  - `npm install -g @bitwarden/cli`（需要 Node.js）——最可靠，任何终端都能装。
+  - `winget install Bitwarden.CLI`——请在**非管理员**终端运行：该包是用户级安装，管理员终端里的 winget 会拒绝（"The requested operation is not permitted from an administrator context"）。winget 一直失败就直接用 npm。
+  - `choco install bitwarden-cli`、`scoop install bitwarden-cli`，或从 [Bitwarden clients 发布页](https://github.com/bitwarden/clients/releases) 下载官方 `bw-windows-*.zip`。
+  - 装在非常规位置？在 `%APPDATA%\deskwarden\deskwarden.toml` 设置 `[vault] bw_path`，或设置环境变量 `DESKWARDEN_BW_PATH`。登录页的**环境检查**会显示找到了哪个 `bw`、它指向哪台服务器、服务器是否可达、证书是否受信任、时钟是否同步，并按本机已有工具给出可用的安装命令。
+- **自建服务器（Vaultwarden）使用私有 CA？** 把 CA 的 PEM 路径写入 `[vault] ca_cert_path`（或设置 `DESKWARDEN_CA_CERT`）：它会注入到每次 `bw` 调用和诊断探测里，无需关闭 TLS 校验。
 - Node.js 22+、pnpm 11+
 - Rust 工具链（用于 Tauri）
 
@@ -38,6 +43,10 @@ pnpm tauri dev        # 运行完整应用（前端 + Rust 后端）
 pnpm dev               # 仅 Vite 开发服务器（前端，端口 5173）
 pnpm tauri dev         # 完整 Tauri 应用（前端 + Rust 后端）
 pnpm tauri build       # 生产桌面安装包（NSIS）
+
+./scripts/e2e.ps1 up     # 本地端到端编排栈：Vaultwarden（HTTPS、私有 CA）+ Mailpit + 自动造数
+./scripts/e2e.ps1 test   # 真实 cargo e2e：密码库往返、验证器 + 邮件二段验证（经 Mailpit）
+./scripts/e2e.ps1 launch # 启动已安装的 Deskwarden 并指向编排栈（见 e2e/README.md）
 
 pnpm quality           # 完整质量门（prek run --all-files）
 pnpm test              # vitest（前端）
@@ -76,6 +85,7 @@ src/                    React 19 前端（Vite、Tailwind v4、base-ui）
   components/ui/        base-ui 基础组件
   lib/                  state、i18n、errors、utils
   locales/              en / zh 翻译命名空间
+e2e/                    docker compose 真实端到端编排栈（Vaultwarden、Mailpit、Caddy、seeder）
 docs/                   设计文档（架构、领域参考、决策）
 ```
 

@@ -16,24 +16,25 @@
 
 ## 注入流程
 
-`inject_action(app, bw, item_id, action)` 计 `autofill_total` 并包住计时，结束后记录耗时与结果日志（失败时计 `autofill_failed`）。实际流程在 `inject_action_inner`：
+`inject_action(app, bw, item_id, action)` 先以 `AtomicBool` `INJECT_IN_FLIGHT` 做进程内单飞闩锁：已有注入进行中时记 warn 并直接返回 `Ok(())`，不排队也不重复键入；守卫对象在函数退出（含取消）时释放闩锁。随后计 `autofill_total` 并计时，结束后记录耗时与结果日志（失败时计 `autofill_failed`）。实际流程在 `inject_action_inner`：
 
-1. 需要用户名时调用 `cli::get_username`（`bw get item`），需要密码时调用 `cli::get_password`（`bw get password`，结果包在 `Zeroizing` 中）；记录解析耗时。
-2. 按要求构建键入序列。
-3. 若 overlay 存在则先隐藏它；前端不负责隐藏，以保持解析期间进度条与错误提示可见。等待 50 ms 让前台交接稳定。
-4. `restore_focus()` 把焦点切回召唤时记录的前台窗口。
-5. `injector::type_text(&sequence)` 通过 `SendInput` 键入；记录注入耗时。
-6. 对序列缓冲执行 `zeroize`（可能含密码），返回注入结果。
+1. 预检保存的目标窗口（`saved_hwnd::peek_target`）：窗口不存在，或目标进程完整性级别高于本进程（UIPI 会静默丢弃 `SendInput`）时，立即返回 `AutofillInjectionBlocked`，不消耗 `bw` 调用，也不隐藏 overlay，让错误提示可读。
+2. 需要用户名时调用 `cli::get_username`（`bw get item`），需要密码时调用 `cli::get_password`（`bw get password`，结果包在 `Zeroizing` 中）；记录解析耗时与 `autofill.resolve`（只记字段是否存在，不记值）。
+3. 按要求构建键入序列。
+4. 若 overlay 存在则先隐藏它；前端不负责隐藏，以保持解析期间进度条与错误提示可见。等待 50 ms 让前台交接稳定。
+5. `restore_focus()` 把焦点切回召唤时记录的前台窗口（`saved_hwnd::take_target`）。
+6. `injector::type_text(&sequence)` 通过 `SendInput` 键入；记录注入耗时。
+7. 对序列缓冲执行 `zeroize`（可能含密码），返回注入结果。
 
 ## 焦点恢复
 
-`restore_focus` 取 `saved_hwnd::take_target()`（没有目标时直接返回成功）：
+`restore_focus` 取 `saved_hwnd::take_target()`（没有目标时直接返回成功），再调用 `restore_focus_to`：
 
-- 目标已是前台：直接返回。
-- 否则用 `AttachThreadInput` 把当前线程输入队列挂到目标线程，`SetForegroundWindow` 与 `BringWindowToTop`，再解绑；等待 50 ms 后以 `GetForegroundWindow` 校验。
-- 校验失败（窗口消失或跨 UIPI 边界）或取不到目标线程 id：返回 `AutofillInjectionBlocked`，不键入任何内容。
+- 循环请求前台：若 `GetForegroundWindow()` 已是目标则进入校验；否则用 `AttachThreadInput` 挂上当前前台线程，`SetForegroundWindow`（失败时退回 `SwitchToThisWindow`）与 `BringWindowToTop`，解绑后等待 25 ms 复查；总时限 500 ms。
+- 到时前台仍不是目标，返回 `AutofillInjectionBlocked`。
+- 到达目标后再等待 60 ms 让 WinUI/XAML 等框架完成内部焦点切换，并再次确认前台仍是目标；若被抢走同样返回 `AutofillInjectionBlocked`，不键入任何内容。
 
-overlay 显示时抢走前台，会让裸 `SetForegroundWindow` 静默失效，这是必须先借用输入队列并校验的原因。
+overlay 显示时抢走前台，会让裸 `SetForegroundWindow` 静默失效；UIPI 跨完整性级别或目标窗口消失时前台切换无法确认，因此注入前必须预检并在切换后双向校验。
 
 ## SendInput 注入器
 
@@ -42,6 +43,6 @@ overlay 显示时抢走前台，会让裸 `SetForegroundWindow` 静默失效，�
 ## 错误与指标
 
 - 解析失败：CLI 层的 `VaultCliError`、`VaultItemNotFound` 等原样返回；缺字段映射为 `AutofillNoUsername` 或 `AutofillNoPassword`。
-- 焦点或注入失败：`AutofillInjectionBlocked`（建议 `run_as_admin`）。
+- 预检、焦点或注入失败：`AutofillInjectionBlocked`（建议 `run_as_admin` 或 `retry`）。
 - `AUTOFILL_TARGET_FOCUS_LOST` 在错误契约中保留，但当前没有路径产生。
-- 指标：`AUTOFILL_DURATION_MS` 累计每次 `inject_action` 的总耗时；成功与失败各记一条不含内容的日志。
+- 指标：`AUTOFILL_DURATION_MS` 累计每次 `inject_action` 的总耗时；成功记 `autofill.finish outcome=ok`，失败记 `autofill.finish outcome=error`（含错误码、动作、item id、耗时），均不含秘密。

@@ -1,28 +1,27 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { Loader2 } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius)] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-[calc(var(--radius)-2px)] text-sm font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:cursor-default disabled:opacity-50 aria-busy:cursor-wait',
   {
     variants: {
       variant: {
-        primary:
-          'bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:opacity-90',
-        secondary:
-          'bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] hover:opacity-90',
-        outline:
-          'border border-[var(--color-border)] bg-transparent text-[var(--color-foreground)] hover:bg-[var(--color-secondary)]',
-        ghost: 'bg-transparent text-[var(--color-foreground)] hover:bg-[var(--color-secondary)]',
+        primary: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/75',
+        outline: 'border border-border bg-card text-foreground hover:bg-muted',
+        ghost: 'bg-transparent text-foreground hover:bg-muted',
         destructive:
-          'bg-[var(--color-destructive)] text-[var(--color-destructive-foreground)] hover:opacity-90',
+          'bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive-soft/70',
       },
       size: {
-        sm: 'h-8 px-3',
+        sm: 'h-8 px-3 text-[13px]',
         md: 'h-10 px-4',
-        lg: 'h-12 px-6',
-        icon: 'h-10 w-10',
+        lg: 'h-11 px-6',
+        icon: 'h-9 w-9',
+        'icon-sm': 'h-7 w-7',
       },
     },
     defaultVariants: { variant: 'primary', size: 'md' },
@@ -30,12 +29,28 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+  /** Shows a spinner, blocks interaction and exposes `aria-busy`. */
+  loading?: boolean;
+}
 
-/** React 19 ref-as-prop: still support forwarded ref for base-ui parity. */
+/** Primary action button with variant + loading support. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => (
-    <button ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  (
+    { className, variant, size, loading = false, disabled, children, type = 'button', ...props },
+    ref
+  ) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+      {children}
+    </button>
   )
 );
 Button.displayName = 'Button';

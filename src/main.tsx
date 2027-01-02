@@ -6,6 +6,7 @@ import App from './App';
 import { OverlayApp } from './overlay/OverlayApp';
 import { initI18n } from './lib/i18n';
 import { queryClient } from './lib/state';
+import { ThemeProvider } from './lib/theme-provider';
 import './styles/index.css';
 
 /**
@@ -18,11 +19,11 @@ if (isOverlay) {
   rootEl.classList.add('overlay-root');
 }
 
-initI18n().finally(() => {
+void initI18n().finally(() => {
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        {isOverlay ? <OverlayApp /> : <App />}
+        <ThemeProvider>{isOverlay ? <OverlayApp /> : <App />}</ThemeProvider>
       </QueryClientProvider>
     </React.StrictMode>
   );

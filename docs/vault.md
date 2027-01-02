@@ -1,6 +1,6 @@
 # Vault
 
-`vault/` 封装 Bitwarden CLI：定位 `bw.exe`、构造命令、解析 `--response` 信封、维护进程内会话与摘要缓存，并向命令层提供 `vault_*` 命令。取舍见 [decision-spawn-cli-not-serve.md](decision-spawn-cli-not-serve.md)。
+`vault/` 封装 Bitwarden CLI：定位 `bw.exe`、构造命令、解析 `--response` 信封、维护进程内会话与摘要缓存、诊断运行环境，并向命令层提供 `vault_*` 命令。取舍见 [decision-spawn-cli-not-serve.md](decision-spawn-cli-not-serve.md)。
 
 ## 定位 `bw.exe`
 
@@ -8,8 +8,8 @@
 
 1. 环境变量 `DESKWARDEN_BW_PATH`（存在即用，否则记入 searched）。
 2. `%LOCALAPPDATA%\Microsoft\WinGet\Links\bw.exe`。
-3. `C:\Program Files\Bitwarden CLI\bw.exe`。
-4. `C:\Program Files (x86)\Bitwarden CLI\bw.exe`。
+3. `C:/Program Files\Bitwarden CLI\bw.exe`。
+4. `C:/Program Files (x86)\Bitwarden CLI\bw.exe`。
 5. `%APPDATA%\npm\bw.cmd`，其次 `%APPDATA%\npm\bw.exe`（不依赖 PATH，覆盖 GUI 进程 PATH 过期的情况）。
 6. `PATH` 按 `PATHEXT` 扩展名查找。
 
@@ -21,7 +21,8 @@
 
 - `--nointeraction --response`：非交互并返回结构化信封。
 - 有会话时经 `BW_SESSION` 环境变量注入（`session::inject_env`），不使用 `--session` 参数。
-- Windows 下 `CREATE_NO_WINDOW`，并调用 `ensure_node_on_path` 把当前 PATH 中 `node.exe` 所在目录以及 `C:\Program Files\nodejs`、`C:\Program Files (x86)\nodejs` 补进子进程 PATH，避免 npm 安装的 `bw.cmd` 因 GUI 进程 PATH 过期而找不到 node。
+- 配置了私有 CA 时设置 `NODE_EXTRA_CA_CERTS`（来自 `effective_ca_cert_path()`，在 `bw_command` 内读取当前 `ca_cert()`），不关闭 TLS 校验；`lib.rs` 启动时与 `config_reload` 时更新该路径。
+- Windows 下 `CREATE_NO_WINDOW`，并调用 `ensure_node_on_path` 把当前 PATH 中 `node.exe` 所在目录以及 `C:/Program Files\nodejs`、`C:/Program Files (x86)\nodejs` 补进子进程 PATH，避免 npm 安装的 `bw.cmd` 因 GUI 进程 PATH 过期而找不到 node。
 - 需要主密码的命令使用 `bw_command_with_password`：把密码写入子进程环境变量 `BW_PASSWORD` 并附加 `--passwordenv BW_PASSWORD`，不放在参数列表里；stdin 不是受支持的密码来源。
 
 ## 信封形状
@@ -39,17 +40,22 @@
 
 ## 失败分类
 
-`run_bw` 在 `success:false` 时调用 `classify_failure(error_code, message)`：`errorCode == 6` 作为旧版 CLI 的 2FA 兼容分支；其余把 `message` 转小写后匹配，原始 `message` 不进入任何 `AppError` 字段或日志。
+`run_bw` 在 `success:false` 时调用 `classify_failure(error_code, message)`：`errorCode == 6` 作为旧版 CLI 的 2FA 兼容分支；随后先把 `FetchError: request to <url> failed, reason: <node error>` 归类为传输错误，再按消息归类。原始 `message` 不进入任何 `AppError` 字段或日志。
 
 | 匹配规则 | 结果 |
 | --- | --- |
+| `FetchError` 且 reason 含证书/TLS 关键字（`certificate`、`self signed`、`unable_to_verify`、`handshake` 等） | `VaultServerTlsRejected { url }` |
+| `FetchError` 且 reason 含 `econnrefused` / 超时或不可达 / DNS / reset 关键字 | `VaultServerUnreachable { url, reason: refused\|timeout\|dns\|reset\|network }` |
 | 精确 `code is required.` 或 `login failed. no provider selected.` | `VaultTwoFactorRequired`（仅 TOTP provider） |
 | 精确 `login failed.` | `VaultTwoFactorInvalid` |
-| 前缀 `invalid totp code`、`token is invalid`、`token has expired`、`no token available`、`two-step token is invalid` | `VaultTwoFactorInvalid` |
+| 前缀 `invalid totp code`、`token is invalid`、`token has expired`、`no token available`、`two-step token is invalid` | `VaultTwoFactorInvalid`；若文案带 `server time: <UTC>` 且与本机相差 ≥ 30 s，则 `VaultClockSkew { skew_seconds }` |
 | 包含 `username or password` | `VaultAuthFailed` |
 | 包含 `not logged in` 或 `you are not logged in` | `VaultSessionInvalid` |
 | 包含 `locked` | `VaultLocked` |
+| 包含 `logout required before server config update` | `VaultServerChangeNeedsLogout` |
 | 其余，或 stdout 不是合法 JSON、进程无法启动 | `VaultCliError` |
+
+传输错误里的 URL 只保留 `scheme://host[:port]` 作为 `url`。`refine_login_error` 还会把"profile 未登录且未配置服务器时的 `VaultAuthFailed`"改写为 `VaultServerUnconfigured { url: <Bitwarden 云默认地址> }`，让登录页引导用户选择服务器，而不是提示密码错误。
 
 ## 登录与两步验证
 
@@ -67,6 +73,19 @@
 - CLI 已为同一账号登录时回复 `You are already logged in as <email>.`：邮箱匹配则用同一主密码走 `unlock` 并视为 `LoggedIn`；邮箱不同返回 `VaultAuthFailed`。
 
 `vault_login` 成功后刷新缓存、发射 `vault:state-changed(unlocked)` 并启动后台刷新任务。
+
+## 环境诊断与服务器配置
+
+`vault_diagnose` 返回 `VaultDiagnostics`，供登录页环境检查与设置页诊断面板使用；它不读取 vault 内容，也不携带凭据：
+
+- `cli`：`found`、`path`、`kind`（`official`/`winget`/`choco`/`npm`/`scoop`/`unknown`）、`version`、`nodeOnPath`、`installTools { node, npm, winget, choco }`、`searchedPaths`。
+- `status` 与 `statusError`：最近一次 `bw status` 的结果或失败错误码。
+- `server`：`configured`（profile 是否写入过服务器；否则 CLI 用 `https://vault.bitwarden.com` 默认云）、`url`、`reachable`、`latencyMs`、`httpStatus`、`issue`（`refused`/`timeout`/`dns`/`tls`/`unknown`；连接被重置也归入 `refused`）、`tlsTrusted`、`clockSkewSeconds`（服务器 `Date` 减本机时钟，秒）。
+- `caCert`：当前生效的 CA 路径。
+
+探测只请求 `<server>/api/config`（Bitwarden 云与 Vaultwarden 都提供），TLS 校验使用系统证书库加配置的 CA。
+
+`vault_set_server(url)` 用与 `vault_probe_server` 相同的规则规范化 URL：只接受 `http`/`https` 且有主机，去掉路径、查询、片段与尾部斜杠；随后执行 `bw config server <url>`（写入 CLI profile 的 `data.json`，不是 Deskwarden 配置），返回切换后的 `VaultStatus`。账号仍处于登录态时 CLI 拒绝切换，映射为 `VaultServerChangeNeedsLogout`。`vault_probe_server(url)` 不保存，只返回 `ServerProbe { reachable, latencyMs, httpStatus, issue, tlsTrusted, clockSkewSeconds }`，供服务器编辑器边输入边探测。
 
 ## 会话与缓存
 
@@ -86,6 +105,9 @@
 | 命令 | 行为 |
 | --- | --- |
 | `vault_status` | `bw status`，返回 `{state, server_url, user_email}` |
+| `vault_diagnose` | 汇总 CLI、status 与服务器诊断（见上节） |
+| `vault_set_server(url)` | 规范化并 `bw config server` 写入服务器，返回新 `VaultStatus`；已登录时拒绝 |
+| `vault_probe_server(url)` | 探测候选 URL 的 `/api/config`，不保存 |
 | `vault_login(email, password, method?, code?)` | 登录或应答两步验证；成功后预热缓存、发射 `unlocked`、启动后台刷新；返回 `LoginOutcome` |
 | `vault_unlock(password)` | `bw unlock` 取会话；先预热缓存再发射 `unlocked` 并启动后台刷新 |
 | `vault_lock` | `bw lock` 成功后清缓存、发射 `locked` |
@@ -102,5 +124,6 @@
 - `CipherSummary`：`id`、`name`、`username`、`uris`、`cipher_type`、`favorite`、`folder_id`。`uris` 取自 `login.uris[].uri`，供前端过滤。
 - `CipherResponse`、`LoginResponse`、`LoginUriResponse`、`FieldResponse` 只用于解析 `bw list items` 与 `bw get item`；`FieldType` 映射 2 = Boolean、3 = Linked，其余按文本。
 - `TwoFactorProvider { method: u8, name: String }` 随 `VaultTwoFactorRequired` 的 context 下发。
+- `VaultDiagnostics`、`CliDiagnosis`、`ServerDiagnosis`、`ServerProbe`、`InstallTools`（serde camelCase）只用于诊断与服务器面板，字段见上节。
 
 缓存与登录/解锁的取舍见 [decision-spawn-cli-not-serve.md](decision-spawn-cli-not-serve.md)。

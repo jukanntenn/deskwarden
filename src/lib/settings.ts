@@ -1,6 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Settings, VaultStatus, CipherSummary, LoginOutcome } from './types';
+import type {
+  Settings,
+  VaultStatus,
+  CipherSummary,
+  LoginOutcome,
+  VaultDiagnostics,
+  ServerProbe,
+} from './types';
 
 /** Read all dynamic settings from the store. */
 export async function settingsGet(): Promise<Settings> {
@@ -57,6 +64,25 @@ export async function vaultSync(): Promise<void> {
 export async function vaultListItems(): Promise<CipherSummary[]> {
   return invoke<CipherSummary[]>('vault_list_items');
 }
+/** Environment report: which bw, which server, reachable/trusted/in sync. */
+export async function vaultDiagnose(): Promise<VaultDiagnostics> {
+  return invoke<VaultDiagnostics>('vault_diagnose');
+}
+/**
+ * Point the CLI profile at a server (`bw config server <url>`) and return
+ * the resulting status. Refused with `VAULT_SERVER_CHANGE_NEEDS_LOGOUT`
+ * while an account is still logged in.
+ */
+export async function vaultSetServer(url: string): Promise<VaultStatus> {
+  return invoke<VaultStatus>('vault_set_server', { url });
+}
+/**
+ * Probe a candidate server address (`GET <url>/api/config`, no credentials)
+ * without saving it — powers the live reachability check in the server picker.
+ */
+export async function vaultProbeServer(url: string): Promise<ServerProbe> {
+  return invoke<ServerProbe>('vault_probe_server', { url });
+}
 
 /** Overlay commands. */
 export async function overlaySummon(): Promise<void> {
@@ -94,4 +120,9 @@ export async function updaterInstall(): Promise<void> {
 }
 export async function updaterRelaunch(): Promise<void> {
   return invoke('updater_relaunch');
+}
+
+/** Get the app version (used by About dialog). */
+export async function getAppVersion(): Promise<string> {
+  return invoke<string>('app_version');
 }

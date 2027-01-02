@@ -25,7 +25,8 @@
 ## 应用内更新
 
 - 插件 `tauri-plugin-updater`，配置在 `tauri.conf.json` 的 `plugins.updater`：`pubkey` 为 Ed25519 公钥，默认端点为 `https://github.com/jukanntenn/deskwarden/releases/latest/download/latest.json`。签名私钥只存在 GitHub Secrets（`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`），校验不可关闭。
-- 命令（`src-tauri/src/commands/updater.rs`）：`updater_check` 返回 `UpdateInfo { version, current_version, body, date }` 或 `null`；`updater_install` 重新检查并下载安装；`updater_relaunch` 调用 `app.restart()`。所有失败映射为 `Internal`。
-- 前端只在主窗口挂载时检查一次（见 [frontend.md](frontend.md)）；overlay 不检查。
+- 命令（`src-tauri/src/commands/updater.rs`）：`updater_check` 返回 `UpdateInfo { version, current_version, body, date }` 或 `null`；`updater_install(version, on_progress)` 重新检查并要求版本与传入一致，经 `Channel<Option<u32>>` 回报下载百分比（总长度未知时为 `None`），随后下载安装；`updater_relaunch` 调用 `app.restart()`；`app_version` 返回 `package_info().version`。
+- `updater_check` 把"feed 没有适合本构建的版本"视为无更新：`ReleaseNotFound`、`Serialization`、`Semver`、`TargetNotFound` 与 reqwest 解码错误都记 info 并返回 `Ok(None)`；网络错误与签名校验失败记 warn 并返回 `Internal`。所有安装失败映射为 `Internal`。
+- 前端：`UpdateDialog` 在主窗口挂载时自动检查一次（见 [frontend.md](frontend.md)），`ManualUpdateDialog` 由设置页触发手动检查，`AboutDialog` 展示版本并可检查更新；overlay 不检查。
 - 端点 `/releases/latest/download/` 指向最新非预发布版本，稳定版用户不会自动拿到预发布版；预发布版由 Release 页面手动下载。
 - 旧版本用户必须能验证新版本签名；轮换 `pubkey` 后旧版本用户需重装一次。

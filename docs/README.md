@@ -17,17 +17,17 @@ Deskwarden 是 Windows 上的 Bitwarden 快速填充菜单：Tauri 2 桌面应�
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 本目录的写作规范、层级归属与词数预算 |
 | [architecture.md](architecture.md) | 组成、启动顺序、窗口、命令与事件、状态流、扩展点 |
-| [vault.md](vault.md) | `bw.exe` 调用、登录与两步验证、会话、缓存、vault 命令、数据模型 |
+| [vault.md](vault.md) | `bw.exe` 调用、登录与两步验证、服务器配置与环境诊断、会话、缓存、vault 命令、数据模型 |
 | [security.md](security.md) | 秘密类型、进程加固、WebView 边界与残余风险 |
 | [overlay.md](overlay.md) | overlay 窗口、召唤、锚点级联、定位算法、失焦与宽限期 |
 | [autofill.md](autofill.md) | 焦点恢复、填充序列、SendInput 注入与错误 |
 | [config.md](config.md) | TOML 与 store 双层、字段、默认值、迁移、运行时消费情况 |
-| [errors.md](errors.md) | `AppError`、错误码表、序列化、前端映射 |
+| [errors.md](errors.md) | `AppError`、错误码表、序列化、前端映射、错误呈现规则 |
 | [i18n.md](i18n.md) | 前端 i18next 与后端文案表 |
-| [telemetry.md](telemetry.md) | 日志、脱敏、指标、清理 |
-| [frontend.md](frontend.md) | 路由、状态层、主窗口与 overlay 交互、快捷键 |
+| [telemetry.md](telemetry.md) | 日志初始化、脱敏、诊断插桩、指标、清理 |
+| [frontend.md](frontend.md) | 路由、状态与主题、主窗口（登录/服务器/诊断/设置）、overlay 交互、快捷键 |
 | [packaging.md](packaging.md) | 构建配置、版本真源、发布流水线与 updater |
-| [development.md](development.md) | 开发流程、prek 质量门、测试与 CI |
+| [development.md](development.md) | 开发流程、prek 质量门、Vitest/Playwright/e2e 栈与 CI |
 | [glossary.md](glossary.md) | 领域术语 |
 | `doc-budgets.json` | 每个文档的词数目标与上限，由 `python scripts/check_doc_budget.py` 校验 |
 
@@ -42,6 +42,6 @@ Deskwarden 是 Windows 上的 Bitwarden 快速填充菜单：Tauri 2 桌面应�
 | [decision-sendinput-autofill.md](decision-sendinput-autofill.md) | 焦点恢复加 SendInput 键入 |
 | [decision-overlay-geometry.md](decision-overlay-geometry.md) | 紧凑窗口、Rust 定位与光标锚点级联 |
 | [decision-current-user-nsis.md](decision-current-user-nsis.md) | 当前用户安装与 Ed25519 自动更新 |
-| [decision-deferred-settings.md](decision-deferred-settings.md) | 已持久化但未接线的设置项 |
+| [decision-deferred-settings.md](decision-deferred-settings.md) | 仍已持久化但未接线的设置项 |
 
 发版操作流程见仓库根目录的 `RELEASE.md`；与实现绑定的打包与更新事实见 [packaging.md](packaging.md)。
