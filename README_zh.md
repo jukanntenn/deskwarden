@@ -21,7 +21,7 @@
   - `npm install -g @bitwarden/cli`（需要 Node.js）——最可靠，任何终端都能装。
   - `winget install Bitwarden.CLI`——请在**非管理员**终端运行：该包是用户级安装，管理员终端里的 winget 会拒绝（"The requested operation is not permitted from an administrator context"）。winget 一直失败就直接用 npm。
   - `choco install bitwarden-cli`、`scoop install bitwarden-cli`，或从 [Bitwarden clients 发布页](https://github.com/bitwarden/clients/releases) 下载官方 `bw-windows-*.zip`。
-  - 装在了非常规位置？在 `%APPDATA%\deskwarden\deskwarden.toml` 设置 `[vault] bw_path`，或设置环境变量 `DESKWARDEN_BW_PATH`。登录页的**环境检查**会显示找到了哪个 `bw`、它指向哪台服务器、服务器是否可达、证书是否受信任、时钟是否同步，并按本机已有工具给出可用的安装命令。
+  - 装在非常规位置？在 `%APPDATA%\deskwarden\deskwarden.toml` 设置 `[vault] bw_path`，或设置环境变量 `DESKWARDEN_BW_PATH`。登录页的**环境检查**会显示找到了哪个 `bw`、它指向哪台服务器、服务器是否可达、证书是否受信任、时钟是否同步，并按本机已有工具给出可用的安装命令。
 - **自建服务器（Vaultwarden）使用私有 CA？** 把 CA 的 PEM 路径写入 `[vault] ca_cert_path`（或设置 `DESKWARDEN_CA_CERT`）：它会注入到每次 `bw` 调用和诊断探测里，无需关闭 TLS 校验。
 - Node.js 22+、pnpm 11+
 - Rust 工具链（用于 Tauri）
@@ -33,7 +33,7 @@ pnpm install          # 安装前端依赖
 pnpm tauri dev        # 运行完整应用（前端 + Rust 后端）
 ```
 
-首次运行：主窗口打开后是**登录**视图。完成 `bw login` 并解锁后，浮层可通过配置的热键（默认 `Ctrl+Alt+\`）唤起。
+首次运行：主窗口打开后是**登录**视图。在应用内完成登录并解锁后，浮层可通过配置的热键（默认 `Ctrl+Alt+\`）唤起。
 
 ## 命令
 
@@ -42,32 +42,29 @@ pnpm tauri dev        # 运行完整应用（前端 + Rust 后端）
 ```bash
 pnpm dev               # 仅 Vite 开发服务器（前端，端口 5173）
 pnpm tauri dev         # 完整 Tauri 应用（前端 + Rust 后端）
-
-pnpm quality           # typecheck + lint + format:check + test（前端 + Rust）
-pnpm test              # vitest（前端）
-pnpm test:rust         # cargo test（src-tauri crate）
-pnpm test:all          # pnpm test && pnpm test:rust
-
 pnpm tauri build       # 生产桌面安装包（NSIS）
 
 ./scripts/e2e.ps1 up     # 本地端到端编排栈：Vaultwarden（HTTPS、私有 CA）+ Mailpit + 自动造数
 ./scripts/e2e.ps1 test   # 真实 cargo e2e：密码库往返、验证器 + 邮件二段验证（经 Mailpit）
 ./scripts/e2e.ps1 launch # 启动已安装的 Deskwarden 并指向编排栈（见 e2e/README.md）
 
-pnpm lint              # oxlint（前端）
-pnpm format            # prettier --write
-cargo fmt --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+pnpm quality           # 完整质量门（prek run --all-files）
+pnpm test              # vitest（前端）
+pnpm test:rust         # cargo test（src-tauri crate）
+pnpm typecheck         # tsc --noEmit
 
-pnpm version:patch     # 提升 patch 号 + 同步版本到 Cargo.toml + tauri.conf.json
+python scripts/check_doc_budget.py         # 设计文档词数预算
+python scripts/release.py patch            # 提升版本 + 同步 + 提交 + 打标签
 ```
 
 ### Pre-commit 钩子（每个克隆执行一次）
 
 ```bash
-prek install            # 安装 git 钩子（pre-commit + commit-msg）
+prek install            # 安装 git 钩子（pre-commit + pre-push + commit-msg）
 prek run --all-files    # 手动运行所有钩子
 ```
+
+格式化、lint 与检查（prettier、oxlint、tsc、rustfmt、cargo clippy、测试）统一定义在 `prek.toml` 及其工作区配置中，CI 运行相同的 prek 命令。详见 [`docs/development.md`](./docs/development.md)。
 
 ## 项目结构
 
@@ -88,28 +85,28 @@ src/                    React 19 前端（Vite、Tailwind v4、base-ui）
   components/ui/        base-ui 基础组件
   lib/                  state、i18n、errors、utils
   locales/              en / zh 翻译命名空间
-specs/deskwarden/       权威设计规格（请先读这里）
-docs/archive/           归档的 DropVoice 时期文档（仅供参考）
+e2e/                    docker compose 真实端到端编排栈（Vaultwarden、Mailpit、Caddy、seeder）
+docs/                   设计文档（架构、领域参考、决策）
 ```
 
 ## 工作原理
 
-1. 按下全局热键。Rust 读取光标位置、定位目标显示器、计算浮层几何并显示紧凑浮层窗口。
+1. 按下全局热键。Rust 解析锚点（优先通过 UI Automation 取输入框光标，其次线程光标矩形，最后鼠标位置），定位其所在显示器、计算浮层几何并显示紧凑浮层窗口。
 2. 搜索保险库摘要列表（仅解密后的名称/用户名——WebView 中无密码）。列表在解锁后预热，毫秒级出现。
-3. 选中条目。Rust 启动 `bw get password`（短生命周期进程），将结果 UTF-16 编码，恢复焦点到前一个窗口，并注入 `SendInput` 按键。明文密码随后立即 `zeroize`。
+3. 选中条目。Rust 启动 `bw get`（短生命周期进程），先用 `SendInput` 把焦点恢复到前一个窗口并键入用户名/密码（或用户名、Tab、密码）。明文密码随后立即 `zeroize`。
 
 每次 `bw` 启动约 4 秒的开销是 CLI 封装架构的代价；浮层在该期间显示"填充中…"进度。
 
 ## 安全说明
 
 - Bitwarden **会话密钥**仅存在于 Deskwarden 的进程内存中，由 DPAPI `CryptProtectMemory`（`SAME_PROCESS`）包裹，绝不写入磁盘或 Windows 凭据管理器。重启应用需重新输入主密码。
-- **主密码**仅一次性用于启动 `bw unlock`，随后 `zeroize`。
+- **主密码**仅用于一次 `bw login`/`bw unlock`，经 `BW_PASSWORD` 环境变量（`--passwordenv`）传入，随后 `zeroize`。
 - `bw` 通过环境变量传入 `BW_SESSION`（绝不在命令行使用 `--session`），并使用 `CREATE_NO_WINDOW` 抑制控制台弹窗。
 - WebView 绝不接收密码、TOTP、会话密钥或主密码。
 
 ## 规格文档
 
-完整的设计依据、证据和被否决的替代方案见 [`specs/deskwarden/`](./specs/deskwarden/)。建议从 [00-introduction.md](./specs/deskwarden/00-introduction.md) 和 [16-decision-log.md](./specs/deskwarden/16-decision-log.md) 开始。
+设计文档位于 [`docs/`](./docs/)。建议从 [architecture.md](./docs/architecture.md) 开始，再看[文档索引](./docs/README.md)中的领域参考与决策记录。
 
 ## 许可证
 

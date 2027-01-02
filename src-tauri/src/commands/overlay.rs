@@ -1,4 +1,4 @@
-//! Tauri commands for the overlay (spec 05 §5.4).
+//! Tauri commands for the overlay.
 
 use tauri::AppHandle;
 

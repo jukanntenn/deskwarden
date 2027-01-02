@@ -1,4 +1,4 @@
-//! The set of fill actions the overlay can trigger (spec 06 §3.2).
+//! The set of fill actions the overlay can trigger.
 //!
 //! The frontend sends one of these as the `action` argument to
 //! `autofill_inject`. The default (configurable in settings) is

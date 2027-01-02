@@ -101,7 +101,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 /**
  * Browser-side Tauri IPC mock. Installed via `page.addInitScript` so the app's
  * `invoke()` / `listen()` calls hit an in-page state machine that mirrors the
- * Rust command surface (spec 03/05/06/09/12).
+ * Rust command surface.
  */
 export function tauriMockInit(config: MockConfig) {
   const state = {

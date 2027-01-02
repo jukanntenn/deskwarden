@@ -1,4 +1,4 @@
-//! Logging initialization (spec 11 §3.1, §5.2).
+//! Logging initialization.
 //!
 //! Two layers, sharing one [`EnvFilter`]:
 //! - **stdout** (human-readable): default `FormatFields`. Relies on defense

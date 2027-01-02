@@ -22,7 +22,7 @@ interface SelectProps {
 
 /**
  * Classic dropdown select backed by base-ui. Items can carry an icon and the
- * selected one is marked with a check (spec 10 §3.3).
+ * selected one is marked with a check.
  */
 export function SelectField({
   value,

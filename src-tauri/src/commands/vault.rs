@@ -1,7 +1,7 @@
-//! Tauri commands for the vault domain (spec 03 §5.4, 07 §5.5).
+//! Tauri commands for the vault domain.
 //!
 //! All commands return [`AppResult`]. `vault_get_password` is intentionally
-//! absent: passwords only flow through `autofill_inject` (spec 06 §3.5) and
+//! absent: passwords only flow through `autofill_inject` and
 //! never reach the WebView.
 
 use tauri::{AppHandle, Manager};
@@ -14,7 +14,7 @@ use crate::vault::{
 };
 
 /// Resolve the bw.exe path. Prefers the managed config override, then
-/// auto-detects (spec 03 §3.3). Shared with `commands::autofill`.
+/// auto-detects. Shared with `commands::autofill`.
 pub fn bw_path(app: &AppHandle) -> AppResult<std::path::PathBuf> {
     if let Some(cfg) = app.try_state::<std::sync::Mutex<crate::config::DeskwardenConfig>>() {
         let cfg = cfg.lock().expect("config mutex poisoned");
@@ -142,11 +142,11 @@ pub async fn vault_probe_server(
 ///
 /// `method` selects the two-step provider (0 = Authenticator/TOTP,
 /// 1 = Email, 2 = Duo, 3 = YubiKey) and `code` carries the code the user
-/// produced. Both are forwarded to `bw login` verbatim (spec 03 §3.5).
+/// produced. Both are forwarded to `bw login` verbatim.
 ///
 /// A pending challenge is reported as the structured
 /// `AppError::VaultTwoFactorRequired` error, whose context carries the
-/// provider list the frontend renders (spec 08 §3.3); a method the account
+/// provider list the frontend renders; a method the account
 /// does not use comes back as `VaultTwoFactorMethodUnavailable`. Requesting
 /// an email code is *not* an error: it returns `LoginOutcome::TwoFactorCodeSent`
 /// so the UI can state it explicitly.
@@ -212,7 +212,7 @@ pub async fn vault_unlock(app: AppHandle, password: String) -> AppResult<()> {
         // Warm the cache BEFORE reporting the unlocked state. The overlay's hot
         // path reads the cache, and a cold cache would make the first summon pay
         // the full `bw sync` + `bw list items` cost (8+ s measured). The user
-        // waits on the unlock screen during this (spec 07 §3.2).
+        // waits on the unlock screen during this.
         if let Err(e) = cache::refresh(&bw).await {
             tracing::warn!(error = %e, "vault warmup after unlock failed");
         }
@@ -265,7 +265,7 @@ pub async fn vault_list_items(app: AppHandle) -> AppResult<Vec<CipherSummary>> {
         // enforces that gate), but its hidden webview runs this query at startup.
         // Serve an empty list instead of failing so a locked vault never spawns
         // bw.exe or surfaces an error toast from an invisible window; the
-        // `overlay:opened` event refetches on every summon (spec 07 §3.6).
+        // `overlay:opened` event refetches on every summon.
         if !crate::vault::session::is_set() {
             return Ok(Vec::new());
         }
@@ -273,7 +273,7 @@ pub async fn vault_list_items(app: AppHandle) -> AppResult<Vec<CipherSummary>> {
         crate::telemetry::metrics::incr_vault_list_total();
 
         // Hot path: the cache already holds the summaries → return them without
-        // spawning `bw` (spec 07 §3.2). Entries are served even when they are
+        // spawning `bw`. Entries are served even when they are
         // stale (stale-while-revalidate): a `bw` spawn costs 3-6 s and must
         // never block the overlay.
         if let Some(cached) = cache::get()? {

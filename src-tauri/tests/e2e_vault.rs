@@ -30,7 +30,7 @@ use deskwarden::vault::diagnose::diagnose;
 use deskwarden::vault::{cache, cli};
 
 /// The acceptance target: a cached list of 100+ items must be served well
-/// inside one second (spec 07 `3.2 — the overlay must appear "秒出").
+/// inside one second — the overlay must appear "秒出" (instant).
 const CACHE_BUDGET: Duration = Duration::from_secs(1);
 
 /// The minimum vault size this test is written for (the performance
@@ -124,7 +124,7 @@ async fn live_vault_round_trip() {
         items.len()
     );
 
-    // 3. Summaries must never carry secrets (spec 04 `3.7).
+    // 3. Summaries must never carry secrets.
     let summaries: Vec<deskwarden::vault::models::CipherSummary> =
         items.into_iter().map(|c| c.into_summary()).collect();
     let serialized = serde_json::to_string(&summaries).expect("summaries serialize");

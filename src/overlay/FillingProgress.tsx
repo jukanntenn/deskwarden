@@ -6,7 +6,7 @@ import { Progress } from '../components/ui/progress';
 
 /**
  * "Filling password…" overlay shown while the Bitwarden CLI resolves the
- * secret (spec 07 §3.3). The bar eases toward 95% over ~5s so it stays
+ * secret. The bar eases toward 95% over ~5s so it stays
  * honest when the spawn takes a few seconds.
  */
 export function FillingProgress() {

@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement>;
 
-/** Themed text input with invalid + focus states (spec 10 §3.3). */
+/** Themed text input with invalid + focus states. */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, type = 'text', ...props }, ref) => (
     <input

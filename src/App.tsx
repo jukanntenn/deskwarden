@@ -48,7 +48,7 @@ export default function App() {
 
   const loading = !probed || !prefsLoaded;
 
-  // Status probe + subscribe to state changes (spec 07 §3.6). `statusTick`
+  // Status probe + subscribe to state changes. `statusTick`
   // re-runs the probe after the server address changed from the diagnostics
   // panel; a failing probe (CLI missing) just lands on the login view, where
   // the environment bar explains what is wrong.

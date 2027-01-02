@@ -1,4 +1,4 @@
-//! Tauri command for autofill (spec 06 §5.4).
+//! Tauri command for autofill.
 //!
 //! `autofill_inject` takes only `item_id` + `action` from the frontend — the
 //! password is resolved in Rust and never returned to the WebView.

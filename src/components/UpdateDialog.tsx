@@ -9,7 +9,7 @@ import { Button } from './ui/button';
 import { Modal } from './ui/dialog';
 
 /**
- * Periodically checks for an available update (spec 12 §5.3) and prompts the
+ * Periodically checks for an available update and prompts the
  * user to download + install. On install the app is relaunched after the
  * updater finishes.
  *

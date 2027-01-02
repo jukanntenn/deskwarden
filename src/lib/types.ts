@@ -6,7 +6,7 @@ import enSettings from '../locales/en/settings.json';
 /**
  * FlattenKeys: a recursive type that produces dot-joined key strings for a
  * nested translations object, so `t('vault:twoFactorRequired')` is checked at
- * compile time and IDE-completable (spec 14 §3.3).
+ * compile time and IDE-completable.
  */
 export type FlattenKeys<T, P extends string = ''> = T extends object
   ? {
@@ -33,13 +33,13 @@ export interface TranslationResources {
 /**
  * Compile-checked translation key, including the namespace prefix (e.g.
  * `'vault:login.email'`). Useful for non-hook call sites that pass a key to
- * `i18n.t` directly (spec 14 §3.3).
+ * `i18n.t` directly.
  */
 export type TranslationKey = {
   [NS in keyof TranslationResources]: `${string & NS}:${FlattenKeys<TranslationResources[NS]>}`;
 }[keyof TranslationResources];
 
-/** The vault cipher summary returned by `vault_list_items` (spec 07 §5.8). */
+/** The vault cipher summary returned by `vault_list_items`. */
 export interface CipherSummary {
   id: string;
   name: string;
@@ -50,7 +50,7 @@ export interface CipherSummary {
   folder_id: string | null;
 }
 
-/** The three client session states (spec 07 §5.4). */
+/** The three client session states. */
 export type VaultState = 'unauthenticated' | 'locked' | 'unlocked';
 
 export interface VaultStatus {
@@ -59,17 +59,17 @@ export interface VaultStatus {
   user_email: string | null;
 }
 
-/** 2FA provider carried by `VAULT_TWO_FACTOR_REQUIRED` (spec 08 §5.1). */
+/** 2FA provider carried by `VAULT_TWO_FACTOR_REQUIRED`. */
 export interface TwoFactorProvider {
   method: number;
   name: string;
 }
 
 /**
- * Result of `vault_login` (spec 03 §3.5).
+ * Result of `vault_login`.
  *
  * A pending two-step challenge arrives as the structured
- * `VAULT_TWO_FACTOR_REQUIRED` error (spec 08 §3.3), not as a success value.
+ * `VAULT_TWO_FACTOR_REQUIRED` error, not as a success value.
  */
 export type LoginOutcome = { status: 'loggedIn' } | { status: 'twoFactorCodeSent'; method: number };
 
@@ -127,7 +127,7 @@ export interface VaultDiagnostics {
   caCert: string | null;
 }
 
-/** The dynamic settings layer (spec 09 §5.2). */
+/** The dynamic settings layer. */
 export interface Settings {
   theme: 'light' | 'dark' | 'system' | null;
   language: 'en' | 'zh' | null;

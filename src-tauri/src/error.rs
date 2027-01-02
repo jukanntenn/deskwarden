@@ -2,8 +2,7 @@
 //!
 //! Every Tauri command returns [`AppResult`]. Errors serialize to a stable
 //! `{ code, message, context }` JSON payload that the frontend parses with a
-//! single zod schema and maps to localized copy via `ERROR_I18N_MAP`
-//! (see spec 08).
+//! single zod schema and maps to localized copy via `ERROR_I18N_MAP`.
 //!
 //! # Security
 //! [`AppError::error_context`] and the `message` produced by `Display` MUST
@@ -28,7 +27,7 @@ pub struct TwoFactorProvider {
 
 /// The single unified error enum. Variants are grouped by domain prefix
 /// (`Vault*` / `Autofill*` / `Config*` / `Io` / `Internal`) so the frontend
-/// needs only one zod schema and one i18n map (see spec 08 §3.1).
+/// needs only one zod schema and one i18n map.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
     // --- Vault: authentication ---
@@ -231,7 +230,7 @@ impl AppError {
 
 impl Serialize for AppError {
     /// Serialize to `{ code, message, context }` so the frontend can parse
-    /// every error with one zod schema (spec 08 §3.2). `suggestion` is also
+    /// every error with one zod schema. `suggestion` is also
     /// included for convenience.
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where

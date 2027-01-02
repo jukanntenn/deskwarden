@@ -46,7 +46,7 @@ const TYPE_LABEL_KEYS: Record<number, string> = {
   5: 'vault:types.sshKey',
 };
 
-/** A single vault row. Generic lucide icon only — no favicon (spec 10 §3.5). */
+/** A single vault row. Generic lucide icon only — no favicon. */
 export function ItemRow({ item, selected, onSelect }: ItemRowProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLButtonElement>(null);

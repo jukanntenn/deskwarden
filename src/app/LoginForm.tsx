@@ -68,7 +68,7 @@ interface LoginFormProps {
 }
 
 /**
- * Login form with structured two-step driving (spec 03 §3.5, 08 §3.3).
+ * Login form with structured two-step driving.
  *
  * `bw login` does not report the account's enrolled providers in its
  * `--response` envelope, so the flow is driven by the CLI's own answers:

@@ -1,10 +1,10 @@
-//! Backend i18n for the system tray (spec 14 §3.4).
+//! Backend i18n for the system tray.
 //!
 //! The tray menu cannot use the frontend's react-i18next; it is built in Rust
 //! and needs its own localized strings. This module loads hard-coded
 //! translations for the supported languages (en, zh) and picks the system
 //! language by default. Switching the language at runtime rebuilds the tray
-//! menu (spec 14 §3.6 persists the choice in the store).
+//! menu.
 
 use std::collections::HashMap;
 
@@ -20,7 +20,7 @@ pub struct TrayTranslations {
 /// Backend-side error copy. The structured `AppError` code is the primary
 /// contract with the frontend; these strings exist for any backend-rendered
 /// surface (future toast from Rust, etc.) and to mirror the frontend's
-/// `errors` namespace (spec 14 §3.4).
+/// `errors` namespace.
 #[derive(Debug, Clone)]
 pub struct ErrorTranslations {
     pub two_factor_required: String,

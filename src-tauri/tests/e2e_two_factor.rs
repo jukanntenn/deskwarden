@@ -2,7 +2,7 @@
 //!
 //! The account has the Authenticator provider enrolled, so `bw login`
 //! answers "Code is required." until a code is supplied. This asserts the
-//! structured mapping the frontend relies on (spec 03 `3.5, 08 `3.3):
+//! structured mapping the frontend relies on:
 //!
 //! * no code  → `AppError::VaultTwoFactorRequired` (the frontend renders the
 //!   provider picker and the code field)

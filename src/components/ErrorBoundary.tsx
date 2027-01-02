@@ -12,7 +12,7 @@ interface State {
   hasError: boolean;
 }
 
-/** Catches render errors and shows a recoverable fallback (spec 01 §3.3). */
+/** Catches render errors and shows a recoverable fallback. */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false };
 

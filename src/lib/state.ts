@@ -2,8 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 /**
  * Shared react-query client. `staleTime` matches the Rust cache TTL
- * (5 min); overlay has no focus concept so refetchOnWindowFocus is off
- * (spec 07 §3.5).
+ * (5 min); overlay has no focus concept so refetchOnWindowFocus is off.
  */
 export const queryClient = new QueryClient({
   defaultOptions: {

@@ -1,11 +1,11 @@
-//! Field redaction for the log file (spec 11 §3.2, approved deviation).
+//! Field redaction for the log file.
 //!
 //! [`RedactingVisit`] renders every recorded field as one JSON object; any
 //! field whose name matches [`SENSITIVE`] is written as `"[REDACTED]"`
 //! instead of its real value. Non-sensitive fields are written verbatim as
 //! JSON.
 //!
-//! This replaces the spec's `RedactingVisitor + with_visitor_factory` design
+//! This replaces the originally planned `RedactingVisitor + with_visitor_factory` design
 //! (the latter API does not exist in tracing-subscriber 0.3, and a bare `Visit`
 //! cannot rewrite another layer's output).
 //!
@@ -74,7 +74,7 @@ const MIN_BLOB_LEN: usize = 24;
 /// 1. e-mail addresses → `***@***` (the CLI's "You are already logged in
 ///    as <email>" message carries the account address).
 /// 2. Long base64/hex-looking blobs → `***` (a session key is base64 and
-///    must never reach a log file, spec 11 §3.2).
+///    must never reach a log file).
 /// 3. Whitespace collapsing + truncation to [`MAX_TEXT_LEN`].
 ///
 /// The result is a *diagnostic*, not a faithful copy: long enough to
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn redaction_predicate_covers_known_sensitive_names() {
         // The Visit dispatch routes by `is_sensitive(field.name())`; verify
-        // the predicate catches every name the spec lists.
+        // the predicate catches every name `SENSITIVE` lists.
         for s in [
             "password",
             "master_password",

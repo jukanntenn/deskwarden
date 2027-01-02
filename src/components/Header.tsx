@@ -33,7 +33,7 @@ const STATE_KEY: Record<VaultState, string> = {
 /**
  * App navbar: brand lockup, vault status pill and the two global preference
  * controls — theme (light / dark / system, with icons) and language. These
- * are the single place to change either preference (spec 10 §3.4).
+ * are the single place to change either preference.
  */
 export function Header({ currentLanguage, onLanguageChange, vaultState }: HeaderProps) {
   const { t } = useTranslation();

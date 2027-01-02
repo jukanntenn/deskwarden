@@ -1,4 +1,4 @@
-//! Tauri commands for the dynamic settings layer (spec 09 §5.4, 02 §3.6).
+//! Tauri commands for the dynamic settings layer.
 //!
 //! These read/write the `tauri-plugin-store` JSON store
 //! (`deskwarden-settings.json`). The store plugin must be registered in
@@ -14,7 +14,7 @@ use crate::error::{AppError, AppResult};
 /// Name of the store file (under `%APPDATA%\deskwarden\`).
 pub const STORE_FILE: &str = "deskwarden-settings.json";
 
-/// All dynamic user preferences (spec 09 §5.2). Every field is `Option` so a
+/// All dynamic user preferences. Every field is `Option` so a
 /// [`SettingsPatch`] can express a partial update without overwriting
 /// untouched keys. When read back, missing keys take a default.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -32,7 +32,7 @@ pub struct Settings {
 /// A partial update to [`Settings`]: only the provided keys are written.
 pub type SettingsPatch = Settings;
 
-/// Allowed values for validation (spec 09 §3.5).
+/// Allowed values for validation.
 const THEMES: &[&str] = &["light", "dark", "system"];
 const LANGUAGES: &[&str] = &["en", "zh"];
 const AUTO_LOCKS: &[&str] = &["on_app_exit", "on_idle", "never"];
@@ -65,7 +65,7 @@ pub async fn settings_get(app: tauri::AppHandle) -> AppResult<Settings> {
                 .and_then(|v| v.as_str().map(String::from)),
             // Always report the hotkey that is actually in force, so the
             // settings form shows the registered combo instead of an empty
-            // field when the user never changed it (spec 09 §5.2).
+            // field when the user never changed it.
             hotkey: Some({
                 let stored = store
                     .get("hotkey")
@@ -154,7 +154,7 @@ pub async fn settings_update(app: tauri::AppHandle, patch: SettingsPatch) -> App
         store.save().map_err(|_| AppError::ConfigSaveFailed)?;
 
         // If the hotkey changed, re-register it immediately so the new combo takes
-        // effect without an app restart (spec 05 §3.5). `register` unregisters
+        // effect without an app restart. `register` unregisters
         // the old combo first; a failure is logged but does not fail the whole
         // save (the value is persisted, and retry happens on next change/restart).
         if let Some(ref hotkey) = patch.hotkey {
@@ -169,7 +169,7 @@ pub async fn settings_update(app: tauri::AppHandle, patch: SettingsPatch) -> App
 }
 
 /// Re-read the TOML config from disk and replace the managed in-memory copy.
-/// Useful after a user hand-edits the file (spec 09 §5.4).
+/// Useful after a user hand-edits the file.
 #[tauri::command]
 pub async fn config_reload(
     state: State<'_, std::sync::Mutex<crate::config::DeskwardenConfig>>,

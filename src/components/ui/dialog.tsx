@@ -14,7 +14,7 @@ interface DialogProps {
   className?: string;
 }
 
-/** Modal dialog backed by base-ui (spec 10 §3.3). */
+/** Modal dialog backed by base-ui. */
 export function Modal({
   open,
   onOpenChange,

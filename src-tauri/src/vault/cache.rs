@@ -1,4 +1,4 @@
-//! Vault summary cache + warmup (spec 07 §3.2).
+//! Vault summary cache + warmup.
 //!
 //! After a successful unlock the summary list is pre-warmed so the overlay
 //! can render in milliseconds on hotkey. The cache holds only
@@ -42,8 +42,8 @@ use crate::error::AppResult;
 
 use super::models::CipherSummary;
 
-/// The cache TTL in seconds (5 minutes, matching the react-query staleTime
-/// on the frontend — spec 07 §3.5).
+/// The cache TTL (5 minutes, matching the react-query staleTime on the
+/// frontend).
 const DEFAULT_TTL: Duration = Duration::from_secs(300);
 
 /// How often the background refresher checks whether the cache went stale.

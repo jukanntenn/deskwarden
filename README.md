@@ -33,7 +33,7 @@ pnpm install          # install frontend dependencies
 pnpm tauri dev        # run the full app (frontend + Rust backend)
 ```
 
-First run: the main window opens to the **login** view. After you `bw login` and unlock, the overlay becomes available via the configured hotkey (default `Ctrl+Alt+\`).
+First run: the main window opens to the **login** view. After you log in and unlock in the app, the overlay becomes available via the configured hotkey (default `Ctrl+Alt+\`).
 
 ## Commands
 
@@ -42,32 +42,29 @@ All commands run from the repo root.
 ```bash
 pnpm dev               # Vite dev server only (frontend, port 5173)
 pnpm tauri dev         # Full Tauri app (frontend + Rust backend)
-
-pnpm quality           # typecheck + lint + format:check + test (frontend + Rust)
-pnpm test              # vitest (frontend)
-pnpm test:rust         # cargo test (src-tauri crate)
-pnpm test:all          # pnpm test && pnpm test:rust
-
 pnpm tauri build       # Production desktop installer (NSIS)
 
 ./scripts/e2e.ps1 up    # Local end-to-end stack: Vaultwarden (HTTPS, private CA) + Mailpit + seeding
 ./scripts/e2e.ps1 test  # Live cargo e2e: vault round trip, authenticator + e-mail two-step via Mailpit
 ./scripts/e2e.ps1 launch # Installed Deskwarden pointed at the stack (see e2e/README.md)
 
-pnpm lint              # oxlint (frontend)
-pnpm format            # prettier --write
-cargo fmt --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+pnpm quality           # full quality gate (prek run --all-files)
+pnpm test              # vitest (frontend)
+pnpm test:rust         # cargo test (src-tauri crate)
+pnpm typecheck         # tsc --noEmit
 
-pnpm version:patch     # Bump patch + sync version to Cargo.toml + tauri.conf.json
+python scripts/check_doc_budget.py         # design-doc word budgets
+python scripts/release.py patch            # bump + sync version + commit + tag
 ```
 
 ### Pre-commit hooks (setup once per clone)
 
 ```bash
-prek install            # Install git hooks (pre-commit + commit-msg)
+prek install            # Install git hooks (pre-commit + pre-push + commit-msg)
 prek run --all-files    # Run all hooks manually
 ```
+
+Formatting, linting and checks (prettier, oxlint, tsc, rustfmt, cargo clippy, tests) are defined in `prek.toml` and its workspace configs; CI runs the same prek commands. See [`docs/development.md`](./docs/development.md).
 
 ## Project Structure
 
@@ -89,28 +86,27 @@ src/                    React 19 frontend (Vite, Tailwind v4, base-ui)
   lib/                  state, i18n, errors, utils
   locales/              en / zh translation namespaces
 e2e/                   docker compose stack for real end-to-end runs (Vaultwarden, Mailpit, Caddy, seeder)
-specs/deskwarden/       Authoritative design specifications (read these first)
-docs/archive/           Archived DropVoice-era documentation (reference only)
+docs/                   Design documentation (architecture, domain reference, decisions)
 ```
 
 ## How it works
 
-1. Press the global hotkey. Rust reads the cursor position, locates the target monitor, computes the overlay geometry, and shows the compact overlay window.
+1. Press the global hotkey. Rust resolves the anchor point (focused input caret via UI Automation, then the thread caret, then the mouse cursor), locates the monitor under it, computes the overlay geometry, and shows the compact overlay window.
 2. Search the vault summary list (decrypted names/usernames only — no passwords in the WebView). The list is pre-warmed after unlock, so it appears in milliseconds.
-3. Pick an item. Rust spawns `bw get password` (a short-lived process), UTF-16-encodes the result, restores focus to the previous window, and injects `SendInput` keystrokes. The plaintext password is `zeroize`d immediately after.
+3. Pick an item. Rust spawns `bw get` (a short-lived process), types the username/password (or username, Tab, password) with `SendInput`, and restores focus to the previous window first. The plaintext password is `zeroize`d immediately after.
 
 The ~4s cost of each `bw` spawn is accepted as the price of the CLI-wrapper architecture; the overlay shows a "filling…" progress indicator during that window.
 
 ## Security Notes
 
 - The Bitwarden **session key** lives only in Deskwarden's process memory, wrapped with DPAPI `CryptProtectMemory` (`SAME_PROCESS`). It is never written to disk or to the Windows Credential Manager. Restarting the app requires re-entering the master password.
-- The **master password** is consumed once to spawn `bw unlock`, then `zeroize`d.
+- The **master password** is used once to spawn `bw login`/`bw unlock` through the `BW_PASSWORD` environment variable (`--passwordenv`), then `zeroize`d.
 - `bw` is invoked with `BW_SESSION` via environment variable (never `--session` on the command line) and `CREATE_NO_WINDOW` to suppress console popups.
 - The WebView never receives passwords, TOTP, the session key, or the master password.
 
 ## Specifications
 
-The full design rationale, evidence, and rejected alternatives live in [`specs/deskwarden/`](./specs/deskwarden/). Start with [00-introduction.md](./specs/deskwarden/00-introduction.md) and [16-decision-log.md](./specs/deskwarden/16-decision-log.md).
+The design documentation lives in [`docs/`](./docs/). Start with [architecture.md](./docs/architecture.md), then the [docs index](./docs/README.md) for the domain references and decision records.
 
 ## License
 

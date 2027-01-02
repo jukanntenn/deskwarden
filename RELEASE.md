@@ -1,7 +1,7 @@
 # Deskwarden 发版规范（RELEASE.md）
 
 > 版本: 1.0.0 · 最后更新: 2026-12-27 · 状态: 已批准
-> 对应规范: specs/12（打包/分发/更新）、specs/13（质量/CI）
+> 设计文档: [docs/packaging.md](docs/packaging.md)（打包/分发/更新）、[docs/development.md](docs/development.md)（质量/CI）
 > 配套: `skills/releasing/SKILL.md`（Agent 发版操作手册）、`scripts/local-ci.ps1`（本地验证）
 
 ## 1. 机制底座：社区广泛采纳的发版机制
@@ -92,7 +92,7 @@ tag `v*` 触发，两个 job：
 | `metadata` | ubuntu-latest  | 解析 tag semver、三处版本一致性 gate（tag == package.json == Cargo.toml == tauri.conf.json）、从 CHANGELOG.md 提取本版本段落作为 release notes   | ✅ 完整实跑                                              |
 | `build`    | windows-latest | `tauri-apps/tauri-action@v0`：构建 NSIS + Ed25519 签名 + 生成 `latest.json` + 上传 DRAFT GitHub Release（body = metadata 提取的 changelog 段落） | ⚠️ 仅 dry-run（Windows runner 无法被 Linux Docker 模拟） |
 
-- 版本一致性 gate 防的是一类真实事故（spec 23 F22：同步脚本漏掉 tauri.conf.json）：tag 与仓库版本不一致时 workflow 直接失败，绝不产出"版本对不上"的 release。
+- 版本一致性 gate 防止同步脚本漏掉 `tauri.conf.json` 一类的事故：tag 与仓库版本不一致时 workflow 直接失败，绝不产出"版本对不上"的 release。
 - **release notes 来自 CHANGELOG.md**：metadata job 以与 tag 版本匹配的 `## [X.Y.Z]` 段落作为 release body；CHANGELOG.md 缺失或该版本段落为空时 workflow 失败。不再从 commit 列表自动拼装 notes——那会把内部实现细节暴露给用户。
 - `build` job 产出：`Deskwarden_0.2.0_x64-setup.exe`、`.sig`、`latest.json`（tauri-action 自动生成并上传）。
 - Release 保持 **DRAFT**（`releaseDraft: true`），人工确认产物与更新说明后手动 Publish；Publish 前 updater 端点拿不到新 `latest.json`，对用户零影响。
@@ -110,8 +110,8 @@ tag `v*` 触发，两个 job：
 ## 7. Windows 构建与分发
 
 - 产物：NSIS（`installMode: currentUser`，装到 `%LOCALAPPDATA%\\Programs\\`，无需管理员权限）。
-- SmartScreen：第一版不做代码签名（spec 12 §3.2），secrets `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` 预留接口，未来有证书即启用。
-- 分发渠道：仅 GitHub Releases（多渠道分发延后，spec 12 §4.5）。
+- SmartScreen：第一版不做代码签名，secrets `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` 预留接口，未来有证书即启用。
+- 分发渠道：仅 GitHub Releases。
 
 ## 8. 本地验证（推送前强制）
 

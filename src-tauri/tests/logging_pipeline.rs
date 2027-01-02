@@ -1,4 +1,4 @@
-//! End-to-end test of the logging pipeline (spec 11 §3.1, §3.2).
+//! End-to-end test of the logging pipeline.
 //!
 //! This is the contract a user's bug report depends on: the app writes a
 //! daily JSON log file, sensitive field values are redacted on the way out,

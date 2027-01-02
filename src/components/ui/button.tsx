@@ -34,7 +34,7 @@ export interface ButtonProps
   loading?: boolean;
 }
 
-/** Primary action button with variant + loading support (spec 10 §3.3). */
+/** Primary action button with variant + loading support. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     { className, variant, size, loading = false, disabled, children, type = 'button', ...props },

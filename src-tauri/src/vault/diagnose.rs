@@ -1,4 +1,4 @@
-//! Friendly diagnostics for the `bw` environment (spec 03 §3.3, 08 §3.3).
+//! Friendly diagnostics for the `bw` environment.
 //!
 //! `bw status` is honest but terse: a profile with no server prints
 //! `serverUrl: null` (the cloud default applies), and a login against an

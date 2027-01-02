@@ -1,7 +1,7 @@
-//! High-value diagnostic instrumentation (spec 11 §3.1, §3.2).
+//! High-value diagnostic instrumentation.
 //!
-//! Spec 11 defines the log *stack* (tracing + daily JSON file + field
-//! redaction). This module adds the layer that turns a log into something
+//! The log *stack* (tracing + daily JSON file + field redaction, see
+//! `docs/telemetry.md`) is only the plumbing. This module adds the layer that turns a log into something
 //! you can actually debug with:
 //!
 //! * **Operation correlation** — every Tauri command body runs inside a

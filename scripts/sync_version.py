@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synchronize the root package.json version to src-tauri/Cargo.toml and
-src-tauri/tauri.conf.json (spec 12 §3.5 three-way sync).
+src-tauri/tauri.conf.json (three-way version sync).
 
 Default mode writes both files. `--check` only verifies and exits non-zero
 on drift (used by the prek `version-sync` hook).

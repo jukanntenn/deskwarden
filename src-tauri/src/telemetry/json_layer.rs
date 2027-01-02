@@ -6,7 +6,7 @@
 //! map *directly* (`format/json.rs`: `serialize_entry("fields",
 //! &event.field_map())`). A custom `FormatFields` is never consulted for
 //! the event's own fields -- that hook only applies to span fields. So the
-//! redactor the spec asked for (`fmt_fields(RedactingFields)`) silently did
+//! redactor the design called for (`fmt_fields(RedactingFields)`) silently did
 //! nothing: every field, including `password` and `session`, was written
 //! verbatim into the log file. The redaction was a safety net with a hole in
 //! it.

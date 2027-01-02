@@ -23,7 +23,7 @@ interface UnlockFormProps {
   onSignedOut: () => void;
 }
 
-/** Master-password unlock card (spec 07 §3.6). */
+/** Master-password unlock card. */
 export function UnlockForm({ email, onSuccess, onSignedOut }: UnlockFormProps) {
   const { t } = useTranslation();
   const { handleError } = useErrorHandler();
